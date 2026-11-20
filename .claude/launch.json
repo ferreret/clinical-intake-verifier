@@ -11,16 +11,42 @@
       "port": 3000
     },
     {
+      "name": "web-live",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; fi; APP_MODE=live MAPPING_MODEL_PROVIDER=gemini exec npm --prefix web run dev"
+      ],
+      "port": 3000
+    },
+    {
       "name": "anon-review",
       "runtimeExecutable": "uv",
       "runtimeArgs": [
-        "run", "--project", "synth", "intake-synth", "anon-review",
-        "--docs", "samples_real/handwritten-tests/run-input",
-        "--work", "samples_real/handwritten-tests/anon",
-        "--info", "samples_real/handwritten-tests/manifest.tsv",
-        "--port", "8770"
+        "run",
+        "--project",
+        "synth",
+        "intake-synth",
+        "anon-review",
+        "--docs",
+        "samples_real/handwritten-tests/run-input",
+        "--work",
+        "samples_real/handwritten-tests/anon",
+        "--info",
+        "samples_real/handwritten-tests/manifest.tsv",
+        "--port",
+        "8770"
       ],
       "port": 8770
+    },
+    {
+      "name": "web-private-set",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; fi; PRIVATE_SET_DIR=\"$PWD/samples_real/private-set\" PRIVATE_SET_PASSWORD=\"$(cat samples_real/private-set-local-test-password)\" exec npm --prefix web run dev"
+      ],
+      "port": 3000
     }
   ]
 }
