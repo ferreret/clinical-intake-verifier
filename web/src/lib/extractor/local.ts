@@ -21,6 +21,25 @@ const DEFAULT_TIMEOUT_MS = 20 * 60 * 1000;
 /** Room for a reply of about 115 tests with their boxes; a longer one is cut and does not parse. */
 export const DEFAULT_LOCAL_MAX_TOKENS = 8192;
 
+/** Reasoning multiplies the latency of a local model tenfold and did not change the values. */
+export const LOCAL_REASONING_EFFORT = "none";
+
+/**
+ * The sampling sent with every extraction request, besides the temperature, so that it never
+ * depends on the server's defaults or on settings saved in LM Studio, whose chat applies a
+ * repeat penalty of 1.1. At temperature 0 decoding is greedy, and top_p, top_k and min_p filter
+ * nothing at these values; the penalties do change the reply, and a repeat penalty of 1.1 broke
+ * 5 of 20 answers of Qwen4 in a code test (2026-12-04). Recorded in run.json.
+ */
+export const LOCAL_SAMPLING = {
+  top_p: 1,
+  top_k: 0,
+  min_p: 0,
+  repeat_penalty: 1,
+  presence_penalty: 0,
+  frequency_penalty: 0,
+} as const;
+
 export function resolveLocalModel(): string {
   return process.env.LOCAL_LLM_MODEL?.trim() || DEFAULT_LOCAL_MODEL;
 }
@@ -133,9 +152,9 @@ export async function callLocal(req: LocalRequest): Promise<LocalReply> {
       { role: "user", content },
     ],
     temperature: req.temperature,
+    ...LOCAL_SAMPLING,
     max_tokens: resolveLocalMaxTokens(),
-    // Reasoning multiplies the latency of a local model tenfold and did not change the values.
-    reasoning_effort: "none",
+    reasoning_effort: LOCAL_REASONING_EFFORT,
   };
 
   let res;

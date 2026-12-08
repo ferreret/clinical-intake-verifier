@@ -1,15 +1,22 @@
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { callLocal, DEFAULT_LOCAL_MAX_TOKENS, LocalModelError, resolveLocalMaxTokens } from "@/lib/extractor/local";
+import {
+  callLocal,
+  DEFAULT_LOCAL_MAX_TOKENS,
+  LOCAL_SAMPLING,
+  LocalModelError,
+  resolveLocalMaxTokens,
+} from "@/lib/extractor/local";
 import { LocalProvider } from "@/lib/mapping/model";
 
-/** A stand-in for LM Studio's server: records each request's Authorization header and reply cap. */
+/** A stand-in for LM Studio's server: records each request's Authorization header and body. */
 let server: http.Server;
 let baseUrl: string;
 let required: string | null = null;
 const seen: (string | undefined)[] = [];
 const caps: unknown[] = [];
+const bodies: Record<string, unknown>[] = [];
 
 beforeAll(async () => {
   server = http.createServer((req, res) => {
@@ -17,7 +24,9 @@ beforeAll(async () => {
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
       seen.push(req.headers.authorization);
-      caps.push((JSON.parse(Buffer.concat(chunks).toString("utf8")) as { max_tokens?: unknown }).max_tokens);
+      const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+      bodies.push(body);
+      caps.push(body.max_tokens);
       res.setHeader("Content-Type", "application/json");
       if (required !== null && req.headers.authorization !== `Bearer ${required}`) {
         res.statusCode = 401;
@@ -38,6 +47,7 @@ afterEach(() => {
   required = null;
   seen.length = 0;
   caps.length = 0;
+  bodies.length = 0;
 });
 
 const request = () => ({ baseUrl, model: "qwen/test", pages: [], systemInstruction: "", userMessage: "hi", temperature: 0 });
@@ -90,5 +100,23 @@ describe("the local model's reply cap", () => {
       vi.stubEnv("LOCAL_LLM_MAX_TOKENS", bad);
       expect(resolveLocalMaxTokens).toThrow("LOCAL_LLM_MAX_TOKENS must be a whole number");
     }
+  });
+});
+
+describe("the local model's sampling", () => {
+  it("is sent with every extraction request, so that the server's defaults never apply", async () => {
+    await callLocal(request());
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      temperature: 0,
+      top_p: 1,
+      top_k: 0,
+      min_p: 0,
+      repeat_penalty: 1,
+      presence_penalty: 0,
+      frequency_penalty: 0,
+      reasoning_effort: "none",
+    });
+    expect(bodies[0]).toMatchObject(LOCAL_SAMPLING);
   });
 });

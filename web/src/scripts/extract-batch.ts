@@ -40,7 +40,12 @@ import {
 } from "@/lib/extractor";
 
 import { loadDotEnv } from "./env";
-import { DEFAULT_LOCAL_MAX_TOKENS, resolveLocalMaxTokens } from "@/lib/extractor/local";
+import {
+  DEFAULT_LOCAL_MAX_TOKENS,
+  LOCAL_REASONING_EFFORT,
+  LOCAL_SAMPLING,
+  resolveLocalMaxTokens,
+} from "@/lib/extractor/local";
 import { validateOcrDocument, type OcrDocument } from "@/lib/extractor/ocr-text";
 import {
   DEFAULT_OCR_ENGINE,
@@ -81,6 +86,9 @@ interface RunManifest {
     checkboxes?: boolean;
   };
   temperature: number;
+  /** Local providers: the rest of the sampling and the reasoning level sent with every request. */
+  sampling?: Record<string, number>;
+  reasoning_effort?: string;
   started_at: string;
   finished_at: string | null;
   documents: RunDocument[];
@@ -315,6 +323,7 @@ async function main(): Promise<number> {
     input_mode: inputMode,
     ...(options && { options }),
     temperature: 0,
+    ...(provider !== "gemini" && { sampling: { ...LOCAL_SAMPLING }, reasoning_effort: LOCAL_REASONING_EFFORT }),
     started_at: new Date().toISOString(),
     finished_at: null,
     documents: [],

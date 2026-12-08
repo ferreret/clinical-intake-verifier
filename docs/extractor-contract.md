@@ -200,7 +200,11 @@ sent as one image, in page order. pdf.js is given its WebAssembly image decoders
 store pages as CCITT fax (TIFF scans), JPEG 2000 or JBIG2, and without the decoders such a
 page is drawn blank with no error (fixed on 2026-11-18; the synthetic documents, stored
 otherwise, never showed it). `temperature: 0` and reasoning switched off;
-`thinking_level` is recorded as `null`. A reply is capped at 8192 tokens, room for about 115
+`thinking_level` is recorded as `null`. The rest of the sampling is sent explicitly too
+(`LOCAL_SAMPLING` in `local.ts`: `top_p` 1, `top_k` 0, `min_p` 0, `repeat_penalty` 1, no
+presence or frequency penalty), so that it never depends on the server's defaults or on
+settings saved in LM Studio, whose chat applies a repeat penalty of 1.1 (since 2026-12-08;
+recorded as `sampling` and `reasoning_effort` in `run.json`). A reply is capped at 8192 tokens, room for about 115
 tests with their boxes; a document with more is cut, fails as `invalid_json`, and
 `LOCAL_LLM_MAX_TOKENS` raises the cap on a server loaded with the context for it (found on
 2026-11-19, on real requests with 120 to 150 tests; recorded as `options.max_tokens`). The output is **not** constrained by a
@@ -346,6 +350,11 @@ documents that changed. `data/` is git-ignored; a run is an experiment, not a so
   "totals": { "documents": 200, "failed": 0, "input_tokens": 236000, "output_tokens": 128000, "latency_ms": 862400 }
 }
 ```
+
+A run with a local provider also records, after `temperature`, what else every request sent:
+`"sampling": {"top_p": 1, "top_k": 0, "min_p": 0, "repeat_penalty": 1, "presence_penalty": 0,
+"frequency_penalty": 0}` and `"reasoning_effort": "none"`. Runs before 2026-12-08 have neither:
+their requests sent only the temperature, and the server's defaults applied.
 
 ## Versioning
 
