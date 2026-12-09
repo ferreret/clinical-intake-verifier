@@ -25,7 +25,8 @@ its text) was measured on 2026-11-06 as an experiment flag: 2.9 times faster tha
 image path, 1.9 points less field precision. Not adopted (section 3).
 
 Qwen4-35B-A3B was measured on 2026-12-08 against Qwen3.6 as the local extractor: no invented
-values, but one failed document and no faster. Not adopted; Qwen3.6 stays (section 3).
+values, but one failed document and no faster. Not adopted, closed by the product owner on
+2026-12-09; Qwen3.6 stays (section 3).
 
 ### First live extractor run
 
@@ -1026,11 +1027,12 @@ technician's share of test lines goes from 1.5% to 1.8%.
 
 #### Qwen4-35B-A3B, measured on 2026-12-08
 
-**Status: commissioned by the product owner on 2026-12-08**, with a criterion fixed before
-measuring: Qwen4 replaces Qwen3.6 as the default local model only if, on the 200 documents,
-it invents no more values, fails no more documents, keeps field precision and test F1 within
-0.2 points, and adds one clear gain (+0.5 points of precision or F1, fewer invented values, or
-15% less time per document). A mixed result goes back to the product owner.
+**Status: commissioned by the product owner on 2026-12-08, closed on 2026-12-09: not
+adopted.** The criterion was fixed before measuring: Qwen4 replaces Qwen3.6 as the default
+local model only if, on the 200 documents, it invents no more values, fails no more documents,
+keeps field precision and test F1 within 0.2 points, and adds one clear gain (+0.5 points of
+precision or F1, fewer invented values, or 15% less time per document). A mixed result goes
+back to the product owner.
 
 **Same engine, same code.** LM Studio 0.4.29, llama.cpp Vulkan runtime 2.86.1 for every run
 below, prompt v8, page images at 150 dpi with OCR boxes, temperature 0, `reasoning_effort:
@@ -1095,8 +1097,25 @@ invented values, met; time, not met (+3%).
 **Verdict: not adopted.** Qwen4 fails one required condition, so Qwen3.6 stays the default
 local model and nothing else changes. The result is mixed (no invented values, more boxes,
 against a failed document and two wrong birth dates), so it went back to the product owner.
-The optional comparison on the real handwritten set was skipped: that set has no
-person-confirmed test reference yet.
+
+**The real handwritten set, looked at, not measured.** The set has no person-confirmed test
+reference yet, so the optional comparison could not be measured. Qwen4 read 106 of its 188
+anonymized documents overnight instead (prompt v8, 64k context, parallel 1, 20,000-token reply
+cap), compared with Gemini's readings of the same PDFs: agreement between two models, not
+accuracy.
+
+- **3 failed:** two never finished the reply, one broke the JSON. Gemini failed none of the 188.
+- **The printed catalogue as requested tests.** On 26 of the 103 it read, Qwen4 lists a tick-box
+  form's whole printed catalogue: 3,347 test lines where Gemini reads 412.
+- **On the other 77,** its test lines match Gemini's 83% to 97% of the time where few tests are
+  handwritten, and 50% to 64% where the tests are written freely.
+- **About 3 minutes a document,** 6 on the ones that copy the catalogue.
+
+Whether the catalogue copying comes from Qwen4 or from prompt v8 is open: Qwen3.6 has not read
+the set with prompt v8. Gemini's readings stay the ones the private set shows.
+
+**Closed by the product owner on 2026-12-09:** not adopted. Qwen3.6 stays the default local
+model, Gemini stays the reader of the handwritten set, and nothing else changes.
 
 ### 4. F4: mock LIS, fusion engine and test mapping (approved)
 
