@@ -4,7 +4,7 @@ Where the project stands, what has been decided and what is only proposed. Read 
 starting a work session. Anything marked **proposed** is a design that has not been approved or
 implemented; it changes only after an explicit decision.
 
-Last updated: 2026-11-18.
+Last updated: 2026-12-09.
 
 ## Where things stand
 
@@ -23,6 +23,9 @@ F4 block 6 (section 3).
 An OCR-text pipeline for the local model (an OCR on the server reads the pages, Qwen reads
 its text) was measured on 2026-11-06 as an experiment flag: 2.9 times faster than the local
 image path, 1.9 points less field precision. Not adopted (section 3).
+
+Qwen4-35B-A3B was measured on 2026-12-08 against Qwen3.6 as the local extractor: no invented
+values, but one failed document and no faster. Not adopted; Qwen3.6 stays (section 3).
 
 ### First live extractor run
 
@@ -1020,6 +1023,80 @@ technician's share of test lines goes from 1.5% to 1.8%.
 3. **Recommended combination:** RapidOCR on the server's CPU (`intake-ocr serve`) + the
    OpenCV checkbox detector + Qwen3.6-35B-A3B on prompt `t3`. Not adopted: it stays the
    `local-text` flag, and the README changes only if the product owner adopts it.
+
+#### Qwen4-35B-A3B, measured on 2026-12-08
+
+**Status: commissioned by the product owner on 2026-12-08**, with a criterion fixed before
+measuring: Qwen4 replaces Qwen3.6 as the default local model only if, on the 200 documents,
+it invents no more values, fails no more documents, keeps field precision and test F1 within
+0.2 points, and adds one clear gain (+0.5 points of precision or F1, fewer invented values, or
+15% less time per document). A mixed result goes back to the product owner.
+
+**Same engine, same code.** LM Studio 0.4.29, llama.cpp Vulkan runtime 2.86.1 for every run
+below, prompt v8, page images at 150 dpi with OCR boxes, temperature 0, `reasoning_effort:
+"none"`, concurrency 1. The local extractor now sends its whole sampling (`top_p` 1, `top_k` 0,
+`min_p` 0, `repeat_penalty` 1, no presence or frequency penalty) instead of leaving it to the
+server, and records it in `run.json` (`6154e82`); Qwen3.6 was run again with that code as the
+baseline.
+
+**Load settings.** Both with `lms load <model> --context-length 32768 --gpu max --parallel 4`:
+every layer on the GPU, batch and micro-batch 2048, f16 KV cache, flash attention, the BF16
+`mmproj`. Qwen4 adds MTP drafting (`--speculative-draft-mtp --speculative-draft-max-tokens 2`;
+Qwen3.6's GGUF has no MTP head) and needs a saved per-model `physicalBatchSize` 2048, which
+Qwen3.6 has had since October: without it Qwen4 loads with a micro-batch of 512. Loading
+through the REST API left part of the layers on the CPU, so `lms load --gpu max` it is. Qwen4's
+chat template turns reasoning off with `reasoning_effort: "none"`: 0 reasoning tokens on every
+document.
+
+**20 documents first** (`20261208-*-p8-short20`): neither failed nor invented; Qwen4 one
+test line and one insurer name worse, one card number better, 2.4 points more boxes, 77 s
+against 75 s per document.
+
+| 200 documents of `seed-42` | Qwen3.6-35B-A3B (`20261208-qwen3.6-35b-a3b-p8`) | Qwen4-35B-A3B, MTP 2 (`20261208-qwen4-35b-a3b-p8`) |
+|---|---|---|
+| Failed documents | 0 | 1 (`schema_mismatch`, both attempts) |
+| Fields precision / recall | 99.5% / 99.6% | 99.7% / 99.4% |
+| Invented values | 4 of 550 | 0 of 545 |
+| End-to-end field recall (a failed document counts as missed) | 99.6% | 99.0% |
+| Tests P / R / F1 | 99.7% / 99.6% / 99.7% | 99.6% / 99.6% / 99.6% |
+| Exact test lists | 194 of 200 | 192 of 199 |
+| Boxes at IoU ≥ 0.5 | 92.6% (3,366 of 3,636) | 94.4% (3,402 of 3,603) |
+| Time per document, mean (median) | 75.7 s (72.1) | 78.1 s (76.0) |
+| Tokens per document, in / out | 9,828 / 1,177 | 9,903 / 1,333 |
+| Reasoning tokens | 0 | 0 |
+| Warnings | 0 | 65 `bbox_invalid` |
+
+On the 199 documents both read, the harness counts 21 values or test lines fixed and 25
+broken (a misread test line counts twice: the right one missed, the wrong one extra).
+
+- **Better:** none of Qwen3.6's four invented values (two sexes, two insurer request numbers);
+  two more sexes right; five slips fixed in names, card and telephone numbers; six test lines
+  right that Qwen3.6 misread or left out ("Γ-GT", "HbA1c", "PORFIRINAS TOTALES").
+- **Worse:** **two birth dates wrong, both plausible** (07/10/1943 read as 10/07/1943,
+  10/10/1961 as 01/10/1961): they pass every format check, so only the LIS or the technician
+  can catch them. Four insurer names left out and one changed ("Salut" to "Salud"); a card
+  number left out and another with a digit dropped; two doctors' names misspelt; seven test
+  lines misread ("RETULCOCITOS", "HbAlc", "URO CULTIVO").
+- **A fifth number in the boxes.** On 4 of the 200 documents Qwen4 appends a fifth element to
+  every box (`[x1, y1, x2, y2, 1000]`, or `null`). On three the boxes are dropped with a
+  warning and the values kept; on `synth-000098` the `null` breaks the schema in both
+  attempts, so the document fails. Qwen3.6 never did it.
+- **Not deterministic.** At temperature 0 two identical requests give Qwen4 different replies,
+  with MTP and without it (the same probe, MTP off); Qwen3.6 gives the same reply each time. A
+  second Qwen4 run would not read the 200 documents the same way.
+- **No faster.** MTP makes Qwen4 write about 17% faster (31 against 26.5 tokens a second, about
+  77% of drafts accepted), but it reads the pages 14% slower (171 against 199 tokens a second)
+  and writes 13% more tokens: 3% slower per document overall.
+
+**Criterion applied.** Required: invented values 0 against 4, met; failed documents 1 against
+0, **not met**; precision +0.2 points and test F1 −0.1, within the margin. Clear gain: fewer
+invented values, met; time, not met (+3%).
+
+**Verdict: not adopted.** Qwen4 fails one required condition, so Qwen3.6 stays the default
+local model and nothing else changes. The result is mixed (no invented values, more boxes,
+against a failed document and two wrong birth dates), so it went back to the product owner.
+The optional comparison on the real handwritten set was skipped: that set has no
+person-confirmed test reference yet.
 
 ### 4. F4: mock LIS, fusion engine and test mapping (approved)
 
