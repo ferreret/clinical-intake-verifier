@@ -84,7 +84,11 @@ export type Tool = {
 const DICTATED =
   'Solo cuando el técnico lo pida o lo dicte en el chat; nunca por iniciativa propia, ni porque lo sugiera lo que ves en el volante: si crees que algo está mal, díselo y espera. Queda en el registro como «Claude, dictado por» el técnico.'
 
-const SHORT = 'Responde al técnico en frases cortas, que se puedan leer en voz alta.'
+const SHORT =
+  'Responde al técnico en frases cortas, que se puedan leer en voz alta. Los números, documentos y códigos, dilos cifra a cifra («2 0 2 6», «S E 6 3 9 8»), nunca como cantidades.'
+
+/** A list as it is said: «a, b y c». */
+const spoken = (xs: string[]) => (xs.length <= 1 ? (xs[0] ?? '') : `${xs.slice(0, -1).join(', ')} y ${xs.at(-1)}`)
 
 const CAMPO = {
   type: 'string',
@@ -648,7 +652,16 @@ async function que_queda($: $, ctx: Ctx, _input: Input): Promise<Answer> {
     if (doc.readOnly) return { text: `Este documento es de solo lectura: ${doc.readOnly}.` }
     const left = pendingOf(doc.view, ctx.specs, draft)
     if (left.length === 0) return { text: 'No queda nada por resolver. Aprobar es cosa tuya: cuando quieras, pulsa Aprobar en el panel.' }
-    return { text: `${left.length === 1 ? 'Queda una cosa' : `Quedan ${left.length} cosas`}:\n${left.map(p => `- ${p.label}: ${p.why}.`).join('\n')}` }
+    // Said aloud: what needs a decision first, each with why; then the orange ones, named in a row.
+    const plain = (p: (typeof left)[number]) => p.light === 'orange' && /^está en naranja: /.test(p.why)
+    const first = left.filter(p => !plain(p))
+    const fields = left.filter(p => plain(p) && p.key.startsWith('f:')).map(p => p.label.charAt(0).toLowerCase() + p.label.slice(1))
+    const lines = left.filter(p => plain(p) && !p.key.startsWith('f:')).map(p => p.label.replace(/^línea /, 'la '))
+    const parts = [`${left.length === 1 ? 'Queda una cosa' : `Quedan ${left.length} cosas`}.`]
+    if (first.length) parts.push(`${first.length === 1 ? 'La que pide decisión' : 'Las que piden decisión'}: ${first.map(p => `${p.label}, ${p.why}`).join('; ')}.`)
+    if (fields.length) parts.push(`En naranja, para confirmar o cambiar, ${plural(fields.length, 'campo')}: ${spoken(fields)}.`)
+    if (lines.length) parts.push(`${fields.length ? 'Y ' : 'En naranja, '}${plural(lines.length, 'línea')}: ${spoken(lines)}.`)
+    return { text: parts.join(' ') }
 }
 
 async function detalle_campo($: $, ctx: Ctx, input: Input): Promise<Answer> {

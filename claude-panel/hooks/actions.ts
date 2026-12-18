@@ -279,7 +279,8 @@ export async function turnPage($: $, ctx: Ctx, page: number): Promise<number> {
   const doc = await read($, docAtom)
   const pages = doc?.view.proposal.prediction.pages.length ?? 1
   const to = Math.max(1, Math.min(pages, page))
-  await screenSet($, ctx, { page: to })
+  // Asked for a page, show it, a narrow panel too.
+  await screenSet($, ctx, { page: to, showPage: true })
   await refreshPicture($, ctx)
   return to
 }
