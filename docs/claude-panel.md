@@ -45,7 +45,9 @@ scrolled:
 
 - **Header:** the batch and the document ("2 de 3"), with previous and next; the technician
   (one of the synthetic ones, changed there); and «Ampliar», which asks for the whole window,
-  to work by voice (Escape, or «Reducir», gives the chat back).
+  to work by voice (Escape, or «Reducir», gives the chat back). The chat is hidden then, so
+  the panel shows its last exchange on top of the work: what the technician said, and
+  Claude's answer as written in the chat (or that it is on its way).
 - **The decision bar,** right under it: how many things are left to resolve and how far the
   review is (a bar, "7 de 10"), Approve, Reject (with the app's reasons and a note) and leave
   for later.
@@ -172,7 +174,8 @@ answers for the demo document, taken from the app in replay mode by
   is logged as the technician's own;
 - the panel: it draws on the terminal and the desktop; wide, the page sits beside the work
   no taller than the panel, and narrow it shows on request; the item talked about shows its
-  crop; the whole request, every field and line, is in view without a press; Approve sends exactly the values and
+  crop; the whole request, every field and line, is in view without a press; with the whole
+  window, the chat's last question and answer show in the panel; Approve sends exactly the values and
   codes on screen; deleting a batch or starting over asks first;
 - the second opinion: `ver_volante` hands Claude an image and changes nothing.
 

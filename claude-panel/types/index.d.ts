@@ -230,6 +230,16 @@ export type Screen = {
   busy: string | null
 }
 
+/** The chat's last exchange, for a panel that has the whole window and hides the chat. */
+export type Talk = {
+  /** What the technician last said or typed. */
+  asked: string | null
+  /** Claude's last answer, as written in the chat. */
+  answer: string | null
+  /** A turn is running: the answer is on its way. */
+  thinking: boolean
+}
+
 declare module 'claude-code' {
   interface PluginState {
     verificador: {
@@ -243,6 +253,7 @@ declare module 'claude-code' {
       picture: Shaped<Picture | null>
       crop: Shaped<Picture | null>
       open: Shaped<boolean>
+      talk: Shaped<Talk>
     }
   }
 }

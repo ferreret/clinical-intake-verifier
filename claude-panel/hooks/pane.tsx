@@ -13,7 +13,9 @@
  *   every field and every line as Approve would send them, each group with its record; and
  *   the change log;
  * - a narrow panel stacks them and shows the crop alone (the page on request);
- * - «Ampliar» asks for the whole window, to work by voice; Escape gives the chat back.
+ * - «Ampliar» asks for the whole window, to work by voice; the chat's last exchange (what was
+ *   asked, what Claude answered) then shows on top of the work, as the chat is hidden. Escape
+ *   gives the chat back.
  */
 import type { Elements, EngineInterface, RenderElement, RenderSurface } from 'claude-code'
 import { atom, read, update } from 'claude-code'
@@ -72,6 +74,7 @@ const logsAtom = atom({ plugin: 'verificador', key: 'logs' } as const, {}, { sha
 const pictureAtom = atom({ plugin: 'verificador', key: 'picture' } as const, null, { shape: 'picture-1' })
 const screenAtom = atom({ plugin: 'verificador', key: 'screen' } as const, EMPTY_SCREEN, { shape: 'screen-1' })
 const sessionAtom = atom({ plugin: 'verificador', key: 'session' } as const, null, { shape: 'session-1' })
+const talkAtom = atom({ plugin: 'verificador', key: 'talk' } as const, { asked: null, answer: null, thinking: false }, { shape: 'talk-1' })
 
 type $ = EngineInterface
 type AddedLine = Draft['added'][number]
@@ -136,6 +139,16 @@ const time = (iso: string) => {
 
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s)
 
+/** An answer written for the chat, as plain lines: no markdown marks, a list item a bullet. */
+function plainLines(md: string, max: number): string[] {
+  const lines = md
+    .replace(/```[\s\S]*?```/g, '')
+    .split('\n')
+    .map(l => l.replace(/^\s*#+\s*/, '').replace(/^\s*[-*]\s+/, '• ').replace(/\*\*|__|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').trimEnd())
+    .filter(l => l.trim() !== '')
+  return lines.length > max ? [...lines.slice(0, max - 1), `${lines[max - 1]} …`] : lines
+}
+
 /** Who made a change, short: «Claude · dictado por Lucía», «Lucía · en el panel». */
 function authorOf(l: LogEntry): string {
   const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
@@ -145,7 +158,7 @@ function authorOf(l: LogEntry): string {
 
 export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat, options: Record<string, unknown>, specs: Specs | null): Promise<RenderElement> {
   const { Box, Text, Button, Select, Input, Image, Progress } = els
-  const [session, batches, batch, doc, draft, screen, logs, picture, crop] = await Promise.all([
+  const [session, batches, batch, doc, draft, screen, logs, picture, crop, talk] = await Promise.all([
     read($, sessionAtom),
     read($, batchesAtom),
     read($, batchAtom),
@@ -155,6 +168,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
     read($, logsAtom),
     read($, pictureAtom),
     read($, cropAtom),
+    read($, talkAtom),
   ])
   const cols = clamp(seat.columns ?? 80, 30, 400)
   const cell = seat.surface === 'terminal' ? 2 : 2.5
@@ -318,6 +332,39 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
     )
   }
 
+  /** With the whole window the chat is hidden: its last exchange shows here. */
+  const talkCard = isFull
+    ? card(
+        'talk',
+        'La conversación',
+        [
+          talk.asked ? (
+            <Text size="footnote" dimColor maxLines={2}>
+              <Text weight="semibold">{`${session?.technician?.name.split(' ')[0] ?? 'Tú'}: `}</Text>
+              {talk.asked}
+            </Text>
+          ) : null,
+          talk.thinking ? (
+            <Text color="claude">Claude está en ello…</Text>
+          ) : talk.answer ? (
+            <Box flexDirection="column" gap={0.25}>
+              {plainLines(talk.answer, 8).map(l => (
+                <Text maxLines={3}>{l}</Text>
+              ))}
+            </Box>
+          ) : (
+            <Text dimColor size="footnote">
+              Habla o escribe en el chat: aquí verás lo que te contesta Claude.
+            </Text>
+          ),
+        ],
+        <Text dimColor size="caption">
+          Esc vuelve al chat
+        </Text>,
+        'claude',
+      )
+    : null
+
   // ------------------------------------------------------------ no document: the batches, or one batch
   if (!doc || !draft || !specs) {
     if (inBatch) {
@@ -326,6 +373,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
       return (
         <Box flexDirection="column" gap={1}>
           {header}
+          {talkCard}
           {reading > 0 ? <Progress label="Leyendo (lectura simulada)" value={docs.length - reading} max={docs.length} valueText={`${docs.length - reading} de ${docs.length}`} /> : null}
           {card(
             'docs',
@@ -373,6 +421,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
     return (
       <Box flexDirection="column" gap={1}>
         {header}
+        {talkCard}
         {card(
           'batches',
           `Lotes · ${batches.length}`,
@@ -876,6 +925,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
 
   const work = (
     <Box flexDirection="column" gap={1} flexGrow={1} flexShrink={1}>
+      {talkCard}
       {toResolve}
       {detail}
       {request}
