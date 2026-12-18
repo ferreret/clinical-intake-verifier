@@ -391,10 +391,10 @@ export const TOOLS: Tool[] = [
     spec: {
       name: 'resaltar',
       title: 'Resaltar en el panel',
-      description: `Resalta en el panel un campo o una línea («enséñame la fecha»): pasa a su página, dibuja su caja en el volante y enseña su detalle; con ampliar, también su recorte ampliado. Sin campo ni línea, quita el resaltado; con pagina, pasa a esa página. No cambia nada. ${SHORT}`,
+      description: `Resalta en el panel un campo o una línea («enséñame la fecha»): pasa a su página, dibuja su caja en el volante y enseña su detalle con su recorte ampliado. Sin campo ni línea, quita el resaltado; con pagina, pasa a esa página. No cambia nada. ${SHORT}`,
       inputSchema: {
         type: 'object',
-        properties: { campo: CAMPO, linea: LINEA, ampliar: { type: 'boolean', description: 'Enseñar también el recorte ampliado.' }, pagina: { type: 'integer', minimum: 1, description: 'Pasar a esta página.' } },
+        properties: { campo: CAMPO, linea: LINEA, pagina: { type: 'integer', minimum: 1, description: 'Pasar a esta página.' } },
       },
       isReadOnly: true,
       searchHint: 'enséñame resaltar mostrar campo línea página',
@@ -773,9 +773,9 @@ async function resaltar($: $, ctx: Ctx, input: Input): Promise<Answer> {
     }
     const { item, addedKey, label } = await itemOf($, ctx, input)
     if (addedKey || !item) return { text: `${label} se añadió a mano: no está en el volante.` }
-    await focusItem($, ctx, item.key, input.ampliar === true)
+    await focusItem($, ctx, item.key)
     if (!item.place) return { text: `${label}: resaltado en el panel, pero no tiene caja en el volante${item.kind === 'field' && !item.fused.ai ? ': no se leyó' : ''}.` }
-    return { text: `${label}: resaltado en el panel, página ${item.place.page}${input.ampliar === true ? ', con su recorte ampliado' : ''}${item.place.exact ? '' : ' (caja aproximada)'}.` }
+    return { text: `${label}: resaltado en el panel, página ${item.place.page}, con su recorte ampliado${item.place.exact ? '' : ' (caja aproximada)'}.` }
 }
 
 async function ver_volante($: $, ctx: Ctx, input: Input): Promise<Answer> {
@@ -787,7 +787,7 @@ async function ver_volante($: $, ctx: Ctx, input: Input): Promise<Answer> {
     if (added || !item) return { text: `${label} se añadió a mano: no está en el volante.` }
     const mark = markOf(item)
     if (!mark || !item.place) return { text: `${label} no tiene caja en el volante${item.kind === 'field' && !item.fused.ai ? ': no se leyó' : ''}. Pide la página entera.` }
-    await focusItem($, ctx, item.key, true)
+    await focusItem($, ctx, item.key)
     const crop = await cropPicture($, ctx.app, id, item.place.page, mark)
     const proposed =
       item.kind === 'field'

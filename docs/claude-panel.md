@@ -40,20 +40,31 @@ Alt+Enter does, and it is the technician's check, recorded with its author.
 
 `/verificador` opens it. In Spanish, as the technician works in Spanish.
 
-- **Header:** the technician (one of the synthetic ones, changed there), the batch and the
-  document ("3 de 5"), with previous and next.
-- **No document open:** the batches with their progress by state, and "añadir 5 al azar".
-  Anything finer is asked for in the chat.
-- **The document:** the page as an image, with page buttons, and the box of the item being
-  talked about drawn on it.
-- **The proposal, compact:** the fields by group, each with its light and its selected
-  value, marked when changed; the lines with their codes. The item being talked about is
-  highlighted, with its detail (read, records, proposed and why) and, on request, its
-  magnified crop.
-- **The change log of the document**, with the author of each change.
-- **Buttons:** Approve; Reject, with the app's reasons and a note; and, after a confirmation,
-  delete the batch and start from scratch. A conflict can be settled with a click and a code
-  removed, but the panel does not copy the web screen: what it adds is the chat.
+It sits beside the chat, so it is laid out to be worked with everything in view, not
+scrolled:
+
+- **Header:** the batch and the document ("2 de 3"), with previous and next; the technician
+  (one of the synthetic ones, changed there); and «Ampliar», which asks for the whole window,
+  to work by voice (Escape, or «Reducir», gives the chat back).
+- **The decision bar,** right under it: how many things are left to resolve, Approve, Reject
+  (with the app's reasons and a note) and leave for later.
+- **Two columns, where there is room** (from 90 columns): the page on the left, fitted to the
+  panel's height, with page buttons and the box of the item being talked about drawn on it;
+  the work on the right. A narrower panel stacks them and shows the page only on request: the
+  crop in the detail is what is being looked at.
+- **The work:**
+  - *Por resolver:* the red and orange items not yet settled, one row each, with their
+    buttons (the document's value or the records', Confirm, a code removed);
+  - *the detail* of the item being talked about: its crop magnified, then what was read, what
+    the records say, what is proposed and why;
+  - *the links* to patient, physician and insurer;
+  - *lo demás,* folded: the green items and those already settled. They are approved with
+    the document too, so they are one press away;
+  - *the change log*, its last entries, with the author of each change.
+- **No document open:** the batches with their progress by state, and «5 al azar»; one
+  batch, its documents with their reds and oranges. Anything finer is asked for in the chat.
+- Deleting a batch and starting from scratch are buttons too, each after a confirmation. The
+  panel does not copy the web screen: what it adds is the chat.
 
 ## The model's tools
 
@@ -78,7 +89,7 @@ panel highlights what it touched.
 | `volver_a_lo_propuesto` | A field or line back to what was proposed. | yes |
 | `confirmar` | Confirms one red or orange item as proposed, when the technician says so. | yes |
 | `cambiar_codigos` | Sets, adds or removes a line's codes (checked against the catalog). | yes |
-| `resaltar` | Highlights a field or line in the panel ("show me the date"). | – |
+| `resaltar` | Highlights a field or line in the panel ("show me the date"), with its crop. | – |
 | `ver_volante` | The page, or the crop of a field or line, as an image Claude reads itself: a second opinion. | – |
 | `vinculaciones` | Patient, physician and insurer: linked, candidates and why. | – |
 | `buscar_en_lis` | Searches the lab's records by name or number. | – |
@@ -150,8 +161,10 @@ answers for the demo document, taken from the app in replay mode by
 - the authors: every tool that changes something leaves exactly one log line, "Claude,
   dictated by" the technician, and a tool that only reads leaves none; a press in the panel
   is logged as the technician's own;
-- the panel: it draws on the terminal and the desktop, Approve sends exactly the values
-  and codes on screen, and deleting a batch or starting over asks first;
+- the panel: it draws on the terminal and the desktop; wide, the page sits beside the work
+  no taller than the panel, and narrow it shows on request; the item talked about shows its
+  crop, and what is not pending unfolds with a press; Approve sends exactly the values and
+  codes on screen; deleting a batch or starting over asks first;
 - the second opinion: `ver_volante` hands Claude an image and changes nothing.
 
 They do not cover the voice: a spoken request reaches the same tools as a typed one, but
