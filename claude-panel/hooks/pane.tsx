@@ -38,9 +38,11 @@ import {
   labelOf,
   lightOf,
   LIGHTS,
+  linkText,
   pendingOf,
   pickBundled,
   REJECT_REASONS,
+  removeAdded,
   setCodes,
   setValue,
   STATES,
@@ -382,8 +384,23 @@ export async function renderPane($: $, els: Elements[RenderSurface], bodyColumns
   const fieldItems = items.filter((i): i is Extract<Item, { kind: 'field' }> => i.kind === 'field')
   const lineItems = items.filter((i): i is Extract<Item, { kind: 'test' }> => i.kind === 'test')
 
+  const links = (
+    <Box flexDirection="column" gap={0.25}>
+      <Text weight="semibold" size="footnote">
+        Vinculaciones
+      </Text>
+      {(['patient', 'physician', 'insurer'] as const).map(kind => (
+        <Box key={`link-${kind}`} flexDirection="row" gap={1} alignItems="center" backgroundColor={rowBg(`link:${kind}`)} paddingX={0.5}>
+          <Text color={COLOR[draft.links[kind] === undefined ? doc.view.proposal.fused.links[kind].state : 'green']}>●</Text>
+          <Text size="footnote">{linkText(doc.view, kind, draft.links[kind], doc.view.records)}</Text>
+        </Box>
+      ))}
+    </Box>
+  )
+
   const proposal = (
     <Box flexDirection="column" gap={0.75}>
+      {links}
       {GROUPS.map(g => {
         const list = fieldItems.filter(f => f.spec.group === g.key)
         if (list.length === 0) return null
@@ -411,6 +428,11 @@ export async function renderPane($: $, els: Elements[RenderSurface], bodyColumns
             <Text dimColor size="footnote">
               añadida a mano
             </Text>
+            {!doc.readOnly && (
+              <Button key={`remove-${a.key}`} plain dimColor onPress={act(ctx => change($, ctx, 'panel', a.key, d => removeAdded(d, a.key), `Línea ${lineItems.length + n + 1} («${a.text}»): quitada.`))}>
+                Quitar
+              </Button>
+            )}
           </Box>
         ))}
       </Box>

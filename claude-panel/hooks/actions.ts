@@ -240,6 +240,11 @@ export async function writable($: $, ctx: Ctx): Promise<Working> {
   return w
 }
 
+/** What to draw for an item: its box, in its light. */
+export function markOf(item: Item): Mark | null {
+  return item.place ? { bbox: item.place.bbox, light: lightOf(item), exact: item.place.exact, label: labelOf(item) } : null
+}
+
 export async function refreshPicture($: $, ctx: Ctx): Promise<void> {
   const screen = await read($, screenAtom)
   const doc = await read($, docAtom)
@@ -250,7 +255,7 @@ export async function refreshPicture($: $, ctx: Ctx): Promise<void> {
   }
   const id = doc.view.document.id
   const item = screen.focus ? itemsOf(doc.view, ctx.specs).find(i => i.key === screen.focus) : undefined
-  const mark: Mark | null = item?.place ? { bbox: item.place.bbox, light: lightOf(item), exact: item.place.exact, label: labelOf(item) } : null
+  const mark = item ? markOf(item) : null
   try {
     const picture = await pagePicture($, ctx.app, id, screen.page, mark && item?.place?.page === screen.page ? mark : null)
     await update($, pictureAtom, () => picture)

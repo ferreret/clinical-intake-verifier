@@ -13,7 +13,7 @@
 import type { EngineInterface, ToolSpec } from 'claude-code'
 import { atom, read } from 'claude-code'
 
-import type { BundledInfo, Candidate, Provider, RecordKind } from '../types'
+import type { BundledInfo, Candidate, Provider, RecordKind, RecordView } from '../types'
 import {
   change,
   createBatch,
@@ -21,15 +21,20 @@ import {
   focusItem,
   leaveDoc,
   loadBatches,
+  markOf,
   openDoc,
   poll,
+  relink,
   showBatch,
   turnPage,
   working,
   writable,
   type Ctx,
 } from './actions'
+import { cropPicture, plainPage } from './images'
 import {
+  addedKey,
+  addLine,
   checkOf,
   codesKey,
   cap,
@@ -44,10 +49,12 @@ import {
   labelOf,
   lightOf,
   LIGHTS,
+  linkText,
   pendingOf,
   pickBundled,
   plural,
   REASONS,
+  removeAdded,
   restore,
   server,
   setCodes,
@@ -92,6 +99,22 @@ const LINEA = {
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.trunc(v) : typeof v === 'string' && /^\d+$/.test(v.trim()) ? Number(v.trim()) : null)
 const strings = (v: unknown) => (Array.isArray(v) ? v.map(x => String(x).trim().toUpperCase()).filter(Boolean) : typeof v === 'string' && v.trim() ? v.split(/[\s,;+]+/).map(x => x.trim().toUpperCase()).filter(Boolean) : [])
+
+const TIPO = {
+  type: 'string',
+  enum: ['paciente', 'medico', 'mutua'],
+  description: 'Qué registro: el paciente, el médico o la mutua.',
+}
+const KIND_OF: Record<string, RecordKind> = { paciente: 'patient', medico: 'physician', médico: 'physician', mutua: 'insurer' }
+const kindOf = (v: unknown): RecordKind => {
+  const k = KIND_OF[str(v).toLowerCase()]
+  if (!k) throw new Error('di si es el paciente, el médico o la mutua')
+  return k
+}
+const ARTICLE: Record<RecordKind, string> = { patient: 'el paciente', physician: 'el médico', insurer: 'la mutua' }
+
+/** Records the chat has seen in a search: an id named later is one of these, or of the document's. */
+const seenRecords = new Map<string, RecordView>()
 
 const providerOf = (v: unknown): Provider => (/qwen|local/i.test(String(v ?? '')) ? 'local' : 'gemini')
 const providerName = (p: Provider) => (p === 'local' ? 'Qwen, el modelo local' : 'Gemini')
@@ -375,6 +398,89 @@ export const TOOLS: Tool[] = [
       },
       isReadOnly: true,
       searchHint: 'enséñame resaltar mostrar campo línea página',
+    },
+  },
+  // ----- phase 2: the document as an image, the records, the lines
+  {
+    changes: false,
+    spec: {
+      name: 'ver_volante',
+      title: 'Ver el volante',
+      description: `Te enseña a ti (Claude) el volante como imagen, para leerlo tú: la página entera, o el recorte ampliado de un campo o una línea. Úsala cuando el técnico pregunte qué pone en el volante («¿qué pone en la fecha?», «léeme la línea 13»), o para comprobar una lectura dudosa. Lo que veas es una segunda opinión: compáralo con lo propuesto y díselo al técnico; nunca cambies un valor por lo que veas sin que él lo dicte. En el panel resalta lo mismo. ${SHORT}`,
+      inputSchema: {
+        type: 'object',
+        properties: { campo: CAMPO, linea: LINEA, pagina: { type: 'integer', minimum: 1, description: 'La página entera; sin campo, línea ni página, la que enseña el panel.' } },
+      },
+      isReadOnly: true,
+      searchHint: 'ver volante imagen página recorte leer qué pone',
+    },
+  },
+  {
+    changes: false,
+    spec: {
+      name: 'vinculaciones',
+      title: 'Las vinculaciones',
+      description: `Con qué registros del laboratorio está vinculado el documento abierto: el paciente, el médico y la mutua; si están enlazados, son un candidato sin confirmar, ambiguos (con sus candidatos) o sin registro, y por qué. ${SHORT}`,
+      inputSchema: { type: 'object', properties: {} },
+      isReadOnly: true,
+      searchHint: 'vinculaciones paciente médico mutua registro enlazado candidatos',
+    },
+  },
+  {
+    changes: false,
+    spec: {
+      name: 'buscar_en_lis',
+      title: 'Buscar en los registros',
+      description: `Busca en los registros del laboratorio (el LIS) pacientes, médicos o mutuas por nombre o número (DNI, colegiado), para vincular el documento a mano. No cambia nada. ${SHORT}`,
+      inputSchema: { type: 'object', properties: { tipo: TIPO, texto: { type: 'string', description: 'El nombre o el número que buscar.' } }, required: ['tipo', 'texto'] },
+      isReadOnly: true,
+      searchHint: 'buscar registros LIS paciente médico mutua DNI colegiado',
+    },
+  },
+  {
+    changes: true,
+    spec: {
+      name: 'elegir_registro',
+      title: 'Elegir el registro',
+      description: `Vincula el documento abierto a un registro del laboratorio (paciente, médico o mutua): el que el técnico diga, por su código (P00056, de buscar_en_lis o de vinculaciones) o por un nombre que encuentre uno solo; ninguno, si es nuevo; o vuelve a lo encontrado. La propuesta se recalcula con ese registro: dice qué campos cambian. ${DICTATED} ${SHORT}`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          tipo: TIPO,
+          registro: { type: 'string', description: 'El código del registro, o su nombre o número.' },
+          ninguno: { type: 'boolean', description: 'true: no hay registro, es nuevo.' },
+          como_se_encontro: { type: 'boolean', description: 'true: deshacer la elección, volver a lo que se encontró.' },
+        },
+        required: ['tipo'],
+      },
+      searchHint: 'vincular enlazar elegir registro paciente médico mutua ninguno nuevo',
+    },
+  },
+  {
+    changes: true,
+    spec: {
+      name: 'descartar_linea',
+      title: 'Descartar una línea',
+      description: `Descarta una línea de pruebas que no es una prueba (una nota, un diagnóstico, una línea repetida), o, con recuperar, la vuelve a tener en cuenta con lo propuesto. Una línea añadida a mano se quita. ${DICTATED} ${SHORT}`,
+      inputSchema: { type: 'object', properties: { linea: LINEA, recuperar: { type: 'boolean', description: 'true: recuperar una línea descartada.' } }, required: ['linea'] },
+      searchHint: 'descartar quitar línea no es una prueba recuperar',
+    },
+  },
+  {
+    changes: true,
+    spec: {
+      name: 'anadir_prueba',
+      title: 'Añadir una prueba',
+      description: `Añade una prueba que la lectura no recogió, con su texto y sus códigos del laboratorio, comprobados en el catálogo (busca antes con buscar_en_catalogo si el técnico la nombra). ${DICTATED} ${SHORT}`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          texto: { type: 'string', description: 'La prueba como está escrita en el volante, o como la dice el técnico.' },
+          codigos: { type: 'array', items: { type: 'string' }, description: 'Sus códigos del catálogo, o el de un perfil.' },
+        },
+        required: ['texto', 'codigos'],
+      },
+      searchHint: 'añadir prueba falta línea nueva códigos',
     },
   },
 ]
@@ -672,6 +778,124 @@ async function resaltar($: $, ctx: Ctx, input: Input): Promise<Answer> {
     return { text: `${label}: resaltado en el panel, página ${item.place.page}${input.ampliar === true ? ', con su recorte ampliado' : ''}${item.place.exact ? '' : ' (caja aproximada)'}.` }
 }
 
+async function ver_volante($: $, ctx: Ctx, input: Input): Promise<Answer> {
+  const { doc, draft } = await working($, ctx)
+  const id = doc.view.document.id
+  const pages = doc.view.proposal.prediction.pages.length || 1
+  if (input.campo !== undefined || input.linea !== undefined) {
+    const { item, addedKey: added, label } = await itemOf($, ctx, input)
+    if (added || !item) return { text: `${label} se añadió a mano: no está en el volante.` }
+    const mark = markOf(item)
+    if (!mark || !item.place) return { text: `${label} no tiene caja en el volante${item.kind === 'field' && !item.fused.ai ? ': no se leyó' : ''}. Pide la página entera.` }
+    await focusItem($, ctx, item.key, true)
+    const crop = await cropPicture($, ctx.app, id, item.place.page, mark)
+    const proposed =
+      item.kind === 'field'
+        ? `Seleccionado: ${draft.values[item.key] ? `«${draft.values[item.key]}»` : 'nada'}`
+        : `Códigos: ${draft.chosen[item.key] === null ? 'descartada' : codesText(draft.chosen[item.key] ?? [], draft.names) || 'ninguno'}`
+    return {
+      text: `${label}, página ${item.place.page}${item.place.exact ? '' : ', con margen: la caja es aproximada'}. Leído: «${item.kind === 'field' ? (item.fused.ai?.value ?? '') : item.line.text}». ${proposed}. Lo que veas es una segunda opinión: díselo al técnico y espera.`,
+      images: [crop.png],
+    }
+  }
+  const screen = await read($, screenAtom)
+  const to = await turnPage($, ctx, num(input.pagina) ?? screen.page)
+  const page = await plainPage($, ctx.app, id, to)
+  return { text: `Página ${to} de ${pages} de ${doc.view.document.fileName.replace(/\.pdf$/, '')}. Lo que veas es una segunda opinión: díselo al técnico y espera.`, images: [page.png] }
+}
+
+async function vinculaciones($: $, ctx: Ctx, _input: Input): Promise<Answer> {
+  const { doc, draft } = await working($, ctx)
+  for (const r of Object.values(doc.view.records)) seenRecords.set(r.id, r)
+  const kinds: RecordKind[] = ['patient', 'physician', 'insurer']
+  return { text: kinds.map(k => linkText(doc.view, k, draft.links[k], doc.view.records)).join('\n') }
+}
+
+async function buscar_en_lis($: $, ctx: Ctx, input: Input): Promise<Answer> {
+  const kind = kindOf(input.tipo)
+  const texto = str(input.texto)
+  if (!texto) return { text: '¿Qué busco? Un nombre o un número.' }
+  await ensureSession($, ctx)
+  const { results } = await ctx.app.searchRecords(kind, texto)
+  for (const r of results) seenRecords.set(r.id, r)
+  if (results.length === 0) return { text: `En los registros no hay ${KINDS[kind] === 'mutua' ? 'ninguna mutua' : `ningún ${KINDS[kind]}`} para «${texto}».` }
+  return {
+    text: `En los registros, para «${texto}»:\n${results
+      .slice(0, 8)
+      .map(r => `- ${r.id}, ${r.title} (${server(r.detail)})`)
+      .join('\n')}${results.length > 8 ? `\nY ${results.length - 8} más: afina la búsqueda.` : ''}`,
+  }
+}
+
+async function elegir_registro($: $, ctx: Ctx, input: Input): Promise<Answer> {
+  const { doc, draft, items } = await writable($, ctx)
+  const kind = kindOf(input.tipo)
+  const what = cap(ARTICLE[kind])
+  let id: string | null | undefined
+  let said: string
+  if (input.como_se_encontro === true) {
+    if (draft.links[kind] === undefined) return { text: `${what} ya está como se encontró.` }
+    id = undefined
+    said = `${what}: vuelto a lo que se encontró.`
+  } else if (input.ninguno === true) {
+    id = null
+    said = `${what}: sin registro, es nuevo.`
+  } else {
+    const want = str(input.registro)
+    if (!want) return { text: `¿Con qué registro? Dime su código o su nombre, o «ninguno» si es nuevo.` }
+    let record = doc.view.records[want] ?? seenRecords.get(want) ?? seenRecords.get(want.toUpperCase())
+    if (!record || record.kind !== kind) {
+      const { results } = await ctx.app.searchRecords(kind, want)
+      for (const r of results) seenRecords.set(r.id, r)
+      if (results.length === 0) return { text: `No encuentro ${ARTICLE[kind]} «${want}» en los registros. No he cambiado nada.` }
+      if (results.length > 1) return { text: `Hay ${results.length} para «${want}»: ${results.slice(0, 5).map(r => `${r.id}, ${r.title}`).join('; ')}. ¿Cuál?` }
+      record = results[0]!
+    }
+    id = record.id
+    said = `${what}: enlazado con ${record.title} (${record.id}).`
+  }
+  const before = new Map(items.filter(i => i.kind === 'field').map(i => [i.key, draft.values[i.key] ?? '']))
+  await relink($, ctx, 'claude', kind, id, said)
+  const after = await working($, ctx)
+  const changed = after.items.filter(i => i.kind === 'field' && (after.draft.values[i.key] ?? '') !== before.get(i.key)).map(i => labelOf(i))
+  return { text: `${said} ${changed.length ? `Cambian: ${changed.join(', ')}.` : 'No cambia ningún campo.'}` }
+}
+
+async function descartar_linea($: $, ctx: Ctx, input: Input): Promise<Answer> {
+  const { draft } = await writable($, ctx)
+  const { item, addedKey: added, label } = await itemOf($, ctx, input)
+  if (added) {
+    if (input.recuperar === true) return { text: `${label} se añadió a mano: si la quitaste, añádela de nuevo.` }
+    await change($, ctx, 'claude', added, d => removeAdded(d, added), `${label}: quitada.`)
+    return { text: `${label}: quitada.` }
+  }
+  if (!item || item.kind !== 'test') return { text: 'Solo se descartan líneas de pruebas: dime su número.' }
+  const dropped = draft.chosen[item.key] === null
+  if (input.recuperar === true) {
+    if (!dropped) return { text: `${label} no estaba descartada.` }
+    await change($, ctx, 'claude', item.key, d => restore(d, item), `${label}: recuperada, con lo propuesto.`)
+    return { text: `${label}: recuperada, con lo propuesto.` }
+  }
+  if (dropped) return { text: `${label} ya estaba descartada.` }
+  await change($, ctx, 'claude', item.key, d => setCodes(d, item.key, null), `${label}: descartada, no es una prueba.`)
+  return { text: `${label}: descartada. No irá en la petición.` }
+}
+
+async function anadir_prueba($: $, ctx: Ctx, input: Input): Promise<Answer> {
+  const { draft, items } = await writable($, ctx)
+  const texto = str(input.texto)
+  const wanted = strings(input.codigos)
+  if (!texto) return { text: '¿Qué prueba añado? Dime cómo se llama.' }
+  if (!wanted.length) return { text: `¿Con qué códigos? Puedo buscar «${texto}» en el catálogo.` }
+  const checked = await catalogCodes(ctx, wanted)
+  if (checked.unknown.length) return { text: `No están en el catálogo: ${checked.unknown.join(', ')}. No he añadido nada.` }
+  const key = addedKey(draft)
+  const number = items.filter(i => i.kind === 'test').length + draft.added.length + 1
+  const codes = codesText(checked.codes, { ...draft.names, ...checked.names })
+  await change($, ctx, 'claude', key, d => addLine({ ...d, names: { ...d.names, ...checked.names } }, texto, checked.codes, key), `Línea ${number} añadida a mano: «${texto}», ${codes}.`)
+  return { text: `Añadida la línea ${number}: «${texto}», ${codes}.` }
+}
+
 /** The tool the model called, by name. Each is a function of its own, so the engine follows `$` into it. */
 export async function runTool($: $, ctx: Ctx, name: string, input: Input): Promise<Answer> {
   try {
@@ -708,6 +932,18 @@ export async function runTool($: $, ctx: Ctx, name: string, input: Input): Promi
         return await cambiar_codigos($, ctx, input)
       case 'resaltar':
         return await resaltar($, ctx, input)
+      case 'ver_volante':
+        return await ver_volante($, ctx, input)
+      case 'vinculaciones':
+        return await vinculaciones($, ctx, input)
+      case 'buscar_en_lis':
+        return await buscar_en_lis($, ctx, input)
+      case 'elegir_registro':
+        return await elegir_registro($, ctx, input)
+      case 'descartar_linea':
+        return await descartar_linea($, ctx, input)
+      case 'anadir_prueba':
+        return await anadir_prueba($, ctx, input)
       default:
         return { text: `No conozco la herramienta ${name}.` }
     }

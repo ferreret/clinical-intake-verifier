@@ -15,6 +15,9 @@ export const DOC_ID = PROPOSAL.document.id
 export const BATCH_ID = BATCH.batch.id
 export const TECHNICIAN = SESSION.technician.name
 
+/** A blank page, 43 by 61 pixels: the shape of a real one, a twenty-fifth of its size. */
+export const PAGE_PNG = 'iVBORw0KGgoAAAANSUhEUgAAACsAAAA9AQMAAAAOHAIFAAAAA1BMVEX4+vxG9aiyAAAADklEQVQY02NgGAVDBAAAAasAAfbU988AAAAASUVORK5CYII='
+
 export const PANE = {
   plugin: 'verificador',
   component: 'Pane',
@@ -41,8 +44,12 @@ export function fakeApp(on: On, registered: string[] = []): Sent[] {
   })
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('fs.read', (_, e) => (e.path.endsWith('schema/fields.json') ? { value: JSON.stringify(FIELDS) } : { deny: 'no such file in a test' }))
-  // No ImageMagick and no page images in a test: the panel says so, and the rest goes on.
-  on('process.run', () => ({ value: { exitCode: 1, stdout: '', stderr: 'no processes in a test', isStdoutTruncated: false, isStderrTruncated: false } }))
+  // A page is a small blank PNG, fetched by curl (no stream in a test); no ImageMagick, so
+  // the page is shown without its box and a crop is the whole page.
+  on('process.run', (_, e) => {
+    const fetching = e.argv[0] === 'bash' && /curl/.test(e.argv[2] ?? '')
+    return { value: { exitCode: fetching ? 0 : 1, stdout: fetching ? PAGE_PNG : '', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
 
   on('http.fetch', (_, e) => {
     const url = new URL(e.url)
@@ -75,6 +82,18 @@ export function fakeApp(on: On, registered: string[] = []): Sent[] {
     if (path === `/api/documents/${DOC_ID}/open`) return reply({ document: { ...PROPOSAL.document, state: 'in_verification', lockedBy: 'T01', lockedAt } })
     if (path === `/api/documents/${DOC_ID}/release`) return reply({ released: true })
     if (path === `/api/documents/${DOC_ID}/approve` || path === `/api/documents/${DOC_ID}/reject`) return reply({ next: null })
+    if (path === `/api/documents/${DOC_ID}/fusion`) {
+      const chosen = (body as { links: Record<string, string | null> }).links
+      const links = Object.fromEntries(
+        Object.entries(PROPOSAL.proposal.fused.links).map(([k, l]) => [k, k in chosen ? { ...l, status: chosen[k] ? 'linked' : 'none', recordId: chosen[k], chosen: true } : l]),
+      )
+      return reply({ fused: { ...PROPOSAL.proposal.fused, links }, records: PROPOSAL.records, tests: PROPOSAL.proposal.tests })
+    }
+    if (path === '/api/lis/search') {
+      const kind = url.searchParams.get('kind')
+      const q = (url.searchParams.get('q') ?? '').toLowerCase()
+      return reply({ results: Object.values(PROPOSAL.records).filter(r => r.kind === kind && r.title.toLowerCase().includes(q)) })
+    }
     if (path === '/api/catalog') return reply({ results: CATALOG.results, names: { ...PROPOSAL.codes, ...CATALOG.names } })
     return reply({ error: `not found: ${method} ${path}` }, 404)
   })

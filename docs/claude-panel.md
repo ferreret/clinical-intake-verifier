@@ -79,11 +79,6 @@ panel highlights what it touched.
 | `confirmar` | Confirms one red or orange item as proposed, when the technician says so. | yes |
 | `cambiar_codigos` | Sets, adds or removes a line's codes (checked against the catalog). | yes |
 | `resaltar` | Highlights a field or line in the panel ("show me the date"). | – |
-
-Phase 2, being written:
-
-| Tool | Does | Changes |
-|---|---|---|
 | `ver_volante` | The page, or the crop of a field or line, as an image Claude reads itself: a second opinion. | – |
 | `vinculaciones` | Patient, physician and insurer: linked, candidates and why. | – |
 | `buscar_en_lis` | Searches the lab's records by name or number. | – |
@@ -141,7 +136,9 @@ Then start the app (`npm run dev` in `web/`, replay mode) and type `/verificador
 
 ## Tests
 
-`claude plugin validate claude-panel` and `claude plugin test claude-panel`. The tests run
+`claude plugin validate claude-panel`, `claude plugin test claude-panel`, and
+`tsc -p claude-panel` (with `web/`'s TypeScript) once Claude Code has loaded the mod: loading
+it lays the API's types in `claude-panel/.claude-plugin/types/`, which git ignores. The tests run
 the mod against a fake app that answers from `claude-panel/tests/fixture.ts`: the real API's
 answers for the demo document, taken from the app in replay mode by
 `claude-panel/tests/make_fixture.py` (run it again when the API changes). They check:
@@ -153,8 +150,9 @@ answers for the demo document, taken from the app in replay mode by
 - the authors: every tool that changes something leaves exactly one log line, "Claude,
   dictated by" the technician, and a tool that only reads leaves none; a press in the panel
   is logged as the technician's own;
-- the panel: it draws on the terminal and the desktop, and Approve sends exactly the values
-  and codes on screen.
+- the panel: it draws on the terminal and the desktop, Approve sends exactly the values
+  and codes on screen, and deleting a batch or starting over asks first;
+- the second opinion: `ver_volante` hands Claude an image and changes nothing.
 
 They do not cover the voice: a spoken request reaches the same tools as a typed one, but
 that path was not tested.

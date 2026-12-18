@@ -225,9 +225,12 @@ export function restore(draft: Draft, item: Item): Draft {
   return { ...rest, chosen: { ...draft.chosen, [item.key]: item.line.mapping.codes ?? [] } }
 }
 
-export function addLine(draft: Draft, text: string, codes: string[]): { draft: Draft; key: string } {
-  const key = `a:${Date.now().toString(36)}${draft.added.length}`
-  return { draft: { ...draft, added: [...draft.added, { key, text, codes }], touched: [...draft.touched, key] }, key }
+/** The key of a line added by hand: made once, so a retried write adds the same line. */
+export const addedKey = (draft: Draft) => `a:${Date.now().toString(36)}${draft.added.length}`
+
+export function addLine(draft: Draft, text: string, codes: string[], key = addedKey(draft)): Draft {
+  if (draft.added.some(a => a.key === key)) return draft
+  return { ...draft, added: [...draft.added, { key, text, codes }], touched: [...draft.touched, key] }
 }
 
 export function removeAdded(draft: Draft, key: string): Draft {
