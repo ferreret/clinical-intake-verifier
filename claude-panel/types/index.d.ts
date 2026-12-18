@@ -216,8 +216,10 @@ export type Screen = {
   page: number
   /** The item being talked about: `f:<field>`, `t:<n>`, `a:<key>`. */
   focus: string | null
-  /** Its crop magnified, under the detail. */
-  zoom: boolean
+  /** A narrow panel: the whole page shown (it shows the crop alone otherwise). */
+  showPage: boolean
+  /** What is not pending, unfolded: the green items and those already resolved. */
+  showAll: boolean
   /** A question the panel asks before it acts: delete the batch, start from scratch. */
   confirm: 'delete' | 'startOver' | null
   rejecting: boolean

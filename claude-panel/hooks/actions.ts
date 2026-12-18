@@ -130,14 +130,14 @@ export async function showBatch($: $, ctx: Ctx, id: string) {
   await leaveDoc($, ctx)
   const detail = await ctx.app.batch(id)
   await update($, batchAtom, () => detail)
-  await screenSet($, ctx, { batchId: id, docId: null, focus: null, zoom: false, page: 1, confirm: null, rejecting: false, touched: [] })
+  await screenSet($, ctx, { batchId: id, docId: null, focus: null, page: 1, confirm: null, rejecting: false, touched: [] })
   return detail
 }
 
 export async function showBatches($: $, ctx: Ctx) {
   await leaveDoc($, ctx)
   await update($, batchAtom, () => null)
-  await screenSet($, ctx, { batchId: null, docId: null, focus: null, zoom: false, confirm: null, rejecting: false, touched: [] })
+  await screenSet($, ctx, { batchId: null, docId: null, focus: null, confirm: null, rejecting: false, touched: [] })
   return loadBatches($, ctx)
 }
 
@@ -169,7 +169,7 @@ export async function leaveDoc($: $, ctx: Ctx): Promise<void> {
   await update($, draftAtom, () => null)
   await update($, pictureAtom, () => null)
   await update($, cropAtom, () => null)
-  await screenSet($, ctx, { docId: null, focus: null, zoom: false, rejecting: false, touched: [] })
+  await screenSet($, ctx, { docId: null, focus: null, rejecting: false, touched: [] })
 }
 
 const decidedText = (view: ProposalView, s: AppSession | null) => {
@@ -202,7 +202,7 @@ export async function openDoc($: $, ctx: Ctx, docId: string, takeOver = false): 
   const doc: OpenDoc = { view, since, readOnly }
   await update($, docAtom, () => doc)
   await update($, draftAtom, () => draft)
-  await screenSet($, ctx, { batchId: view.document.batchId, docId, page: 1, focus: null, zoom: false, confirm: null, rejecting: false, touched: [], notice: null })
+  await screenSet($, ctx, { batchId: view.document.batchId, docId, page: 1, focus: null, confirm: null, rejecting: false, touched: [], notice: null })
   const detail = await ctx.app.batch(view.document.batchId).catch(() => null)
   if (detail) await update($, batchAtom, () => detail)
   await refreshPicture($, ctx)
@@ -259,7 +259,7 @@ export async function refreshPicture($: $, ctx: Ctx): Promise<void> {
   try {
     const picture = await pagePicture($, ctx.app, id, screen.page, mark && item?.place?.page === screen.page ? mark : null)
     await update($, pictureAtom, () => picture)
-    const crop = screen.zoom && mark && item?.place ? await cropPicture($, ctx.app, id, item.place.page, mark) : null
+    const crop = mark && item?.place ? await cropPicture($, ctx.app, id, item.place.page, mark) : null
     await update($, cropAtom, () => crop)
   } catch (e) {
     await update($, pictureAtom, () => null)
@@ -267,11 +267,11 @@ export async function refreshPicture($: $, ctx: Ctx): Promise<void> {
   }
 }
 
-/** Puts an item in view: its page, its box, and, asked for, its crop magnified. */
-export async function focusItem($: $, ctx: Ctx, key: string | null, zoom = false): Promise<void> {
+/** Puts an item in view: its page, its box, and its crop magnified. */
+export async function focusItem($: $, ctx: Ctx, key: string | null): Promise<void> {
   const doc = await read($, docAtom)
   const item = key && doc ? itemsOf(doc.view, ctx.specs).find(i => i.key === key) : undefined
-  await screenSet($, ctx, { focus: key, zoom: zoom && Boolean(item?.place), ...(item?.place ? { page: item.place.page } : {}) })
+  await screenSet($, ctx, { focus: key, ...(item?.place ? { page: item.place.page } : {}) })
   await refreshPicture($, ctx)
 }
 

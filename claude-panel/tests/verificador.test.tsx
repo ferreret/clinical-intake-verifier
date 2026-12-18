@@ -116,12 +116,33 @@ test('the panel draws on the terminal and the desktop, and its presses are the t
   await openTheDemoDocument($)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ type: 'Text', text: /Verificador/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /POR RESOLVER/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Fecha de nacimiento/ })).toBeDefined()
     expect(await ui.find({ key: 'approve' })).toBeDefined()
     expect(await ui.find({ key: 'reject' })).toBeDefined()
     await ui.unmount()
   }
+
+  // Wide, the page sits beside the work, no taller than the panel; narrow, it shows on request.
+  const wide = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: 140, scroll: { offset: 0, bodyRows: 40 } } })
+  const page = await wide.find({ type: 'Image', key: 'page' })
+  const pageRows = Number(page?.props.rows)
+  expect(pageRows).toBeGreaterThan(10)
+  expect(pageRows).toBeLessThanOrEqual(40)
+  expect(await wide.find({ key: 'page-toggle' })).toBeUndefined()
+  expect(await wide.find({ key: 'seat-full' })).toBeDefined()
+  await wide.unmount()
+  const narrow = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await narrow.find({ type: 'Image', key: 'page' })).toBeUndefined()
+  await narrow.press({ key: 'page-toggle' })
+  expect(await narrow.find({ type: 'Image', key: 'page' })).toBeDefined()
+  // The item being talked about shows its crop in the detail; what is not pending is folded.
+  await narrow.press({ key: 'focus-f:FechaNacimiento' })
+  expect(await narrow.find({ type: 'Image', key: 'crop' })).toBeDefined()
+  expect(await narrow.find({ key: 'focus-f:Paciente' })).toBeUndefined()
+  await narrow.press({ key: 'rest-toggle' })
+  expect(await narrow.find({ key: 'focus-f:Paciente' })).toBeDefined()
+  await narrow.unmount()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'ai-f:FechaNacimiento' })
