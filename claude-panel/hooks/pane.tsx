@@ -695,6 +695,9 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
   const grid = workCols >= GRID_COLUMNS ? 2 : 1
   const groupCols = Math.floor((workCols - 6 - (grid - 1) * 3) / grid)
   const sumLabelCols = clamp(groupCols * 0.42, 12, 22)
+  const lineLabelCols = clamp(groupCols * 0.45, 12, 28)
+  /** Under its group's header a label need not repeat it: «Número de solicitud», under Mutua. */
+  const shortLabel = (label: string) => label.replace(/ de la mutua$/i, '')
 
   /** A group's record: linked, a candidate, none; chosen by hand. */
   const linkChip = (kind: RecordKind): { light: Light; text: string } => {
@@ -723,7 +726,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
           ●
         </Text>
         <Box width={sumLabelCols} flexShrink={0}>
-          {focusButton(item.key, item.spec.label_es, true, 'see')}
+          {focusButton(item.key, shortLabel(item.spec.label_es), true, 'see')}
         </Box>
         <Text weight={changed ? 'semibold' : 'regular'} tabular dimColor={!value} wrap="truncate-end">
           {value || '—'}
@@ -750,13 +753,13 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
     const changed = !dropped && codesKey(codes) !== codesKey(m.codes)
     const confirmed = draft.confirmed.includes(item.key)
     const light: Light = dropped ? 'grey' : isPending ? m.state : 'green'
-    const nameCols = clamp(groupCols - sumLabelCols - 14, 8, 36)
+    const nameCols = clamp(groupCols - lineLabelCols - 14, 8, 36)
     return (
       <Box key={`sum-${item.key}`} flexDirection="row" alignItems="center" gap={1} backgroundColor={rowBg(item.key)} paddingX={0.5}>
         <Text color={COLOR[light]} size="caption">
           ●
         </Text>
-        <Box width={sumLabelCols} flexShrink={0}>
+        <Box width={lineLabelCols} flexShrink={0}>
           {focusButton(item.key, `${item.index + 1}. ${item.line.text}`, true, 'see')}
         </Box>
         {dropped ? (
@@ -793,7 +796,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
       <Text color={COLOR[a.codes.length ? 'green' : 'red']} size="caption">
         ●
       </Text>
-      <Box width={sumLabelCols} flexShrink={0}>
+      <Box width={lineLabelCols} flexShrink={0}>
         <Text wrap="truncate-end">{`${lineCount + n + 1}. ${a.text || 'prueba añadida'}`}</Text>
       </Box>
       <Text wrap="truncate-end">
