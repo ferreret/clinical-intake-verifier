@@ -68,8 +68,9 @@ scrolled:
     group's header carries its record (the patient, physician or insurer linked, a candidate,
     or none). Green items need no press, but they are approved with the document, so they are
     on screen to be read;
-  - *the change log*, its last entries, each with its author: «Claude · dictado por Lucía»
-    or «Lucía · en el panel».
+  - *the change log*, its last entries, each with its author as the one user at the panel
+    reads it: «Tú · en el panel» or «Claude · dictado por ti» (each entry keeps the user's
+    name).
 - **No document open:** the batches with their progress by state, and «5 al azar»; one
   batch, its documents with their reds and oranges. Anything finer is asked for in the chat.
 - Deleting a batch and starting from scratch are buttons too, each after a confirmation. The
