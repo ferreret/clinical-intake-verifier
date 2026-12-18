@@ -156,3 +156,43 @@ answers for the demo document, taken from the app in replay mode by
 
 They do not cover the voice: a spoken request reaches the same tools as a typed one, but
 that path was not tested.
+
+## Demo script (2–3 minutes)
+
+Before: the app in replay mode (`npm run dev` in `web/`), Claude Desktop open in this
+repository, `/verificador` typed once, the technician picked in the panel's header, and the
+voice call started. The document is `synth-000011`, synthetic and handwritten, in Catalan:
+the date of birth in conflict, a line the catalog cannot read and a code the model chose.
+What is said is in Spanish, as said aloud; what happens is in brackets.
+
+1. «Crea un lote con tres volantes manuscritos en catalán que lea Qwen.»
+   [The batch appears in the panel and its reading advances; in a few seconds: three to
+   verify.]
+2. «Abre el segundo.»
+   [synth-000011 opens: one field in red, the date of birth, and one line, 13, «IgE Lluç»;
+   ten things to resolve.]
+3. «¿Qué pasa con la fecha?»
+   [The document says 04/04/2006, the lab's records 02/04/2006; the panel draws the red box
+   on the page.]
+4. «¿Y qué pone en el volante?»
+   [Claude looks at the crop itself: it reads 2006-04-04, as the reading did. It says so and
+   waits: a second opinion, not a decision.]
+5. «Pon la del volante.»
+   [The date is settled; the log says "Claude, dictado por" the technician.]
+6. «¿Por qué propones ese código en la línea 9?»
+   [«Pi IgE en sèrum»: the catalog search put oak first, by a hair; the model, reading the
+   whole document, chose pine.] «Pi es pino en catalán: confírmala.» [Confirmed.]
+7. «¿Y la línea 13?»
+   [Red, no codes: the catalog does not know «Lluç».] «Lluç es merluza: busca IgE
+   merluza.» [AL9771, specific IgE to hake.] «Ponle ese.»
+8. «¿Qué me queda?»
+   [Seven in orange: four fields only the document says, three lines whose codes need a look.] They are
+   confirmed in the panel, a click each: the log now shows both authors, the technician in
+   the panel and Claude by dictation.
+9. «¿Qué me queda?»
+   [Nothing left to resolve: approving is the technician's, the panel's Approve button.]
+   «Pues apruébalo tú.» [Claude cannot: no tool approves, and a shell command that would is
+   refused while the panel is open.] Approve is pressed in the panel; the next document opens.
+
+The point to make out loud: the model reads, explains, searches and applies what it is told,
+and the person decides. That is the project's thesis, kept in the voice too.
