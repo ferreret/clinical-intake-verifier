@@ -98,9 +98,9 @@ export const register: Register = (on, options) => {
     const ctx = await ctxOf($, options)
     specs = ctx.specs
     try {
-      const s = await ensureSession($, ctx)
+      await ensureSession($, ctx)
       await loadBatches($, ctx)
-      return { text: placed.isPlaced ? `Panel del verificador abierto; trabajas como ${s.technician?.name}.` : 'Panel del verificador listo: se verá cuando haya pantalla.' }
+      return { text: placed.isPlaced ? 'Panel del verificador abierto.' : 'Panel del verificador listo: se verá cuando haya pantalla.' }
     } catch (err) {
       await notice($, ctx, (err as Error).message, 'error')
       return { text: `El panel está abierto, pero la aplicación no contesta: ${(err as Error).message}` }

@@ -25,8 +25,9 @@ installed for this project only.
   own. If it thinks something is wrong, it says so and waits.
 - Every change carries its author: made in the panel ("Lucía Ferrer Ibáñez, in the panel"),
   or dictated in the chat and applied by Claude ("Claude, dictated by Lucía Ferrer Ibáñez").
-  The document's change log shows both. The technician is the synthetic one picked in the
-  panel: the person who approves is the person who works.
+  The document's change log shows both. The technician is the panel's one signed-in user (the
+  first synthetic one, with no picker, as a technician at work with their own account): the
+  person who approves is the person who works.
 - Nor around it: while the panel is open, a shell command that would approve, reject or
   delete through the app's API is refused too, so Claude cannot reach the same request by
   another road.
@@ -43,8 +44,8 @@ Alt+Enter does, and it is the technician's check, recorded with its author.
 It sits beside the chat, so it is laid out to be worked with everything in view, not
 scrolled:
 
-- **Header:** the batch and the document ("2 de 3"), with previous and next; the technician
-  (one of the synthetic ones, changed there); and «Ampliar», which asks for the whole window,
+- **Header:** the batch and the document ("2 de 3"), with previous and next; and «Ampliar»,
+  which asks for the whole window,
   to work by voice (Escape, or «Reducir», gives the chat back). The chat is hidden then, so
   the panel shows its last exchange on top of the work: what the technician said, and
   Claude's answer as written in the chat (or that it is on its way).
@@ -185,8 +186,7 @@ that path was not tested.
 ## Demo script (2–3 minutes)
 
 Before: the app in replay mode (`npm run dev` in `web/`), Claude Desktop open in this
-repository, `/verificador` typed once, the technician picked in the panel's header, and the
-voice call started. The document is `synth-000011`, synthetic and handwritten, in Catalan:
+repository, `/verificador` typed once, and the voice call started. The document is `synth-000011`, synthetic and handwritten, in Catalan:
 the date of birth in conflict, a line the catalog cannot read and a code the model chose.
 What is said is in Spanish, as said aloud; what happens is in brackets.
 
