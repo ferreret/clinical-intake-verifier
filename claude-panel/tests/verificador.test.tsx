@@ -7,7 +7,7 @@ import { expect, test, type Engine } from 'claude-code/testing'
 
 import { TOOLS } from '../hooks/tools'
 import { pendingOf, specsFrom } from '../hooks/work'
-import { DOC_ID, deciding, fakeApp, PANE, TECHNICIAN, watch, type Seen } from './app'
+import { BATCH_ID, DOC_ID, deciding, fakeApp, PANE, TECHNICIAN, watch, type Seen } from './app'
 import { FIELDS } from './fixture'
 
 
@@ -92,6 +92,9 @@ test('every tool that changes something logs its author', async ($, on) => {
     volver_a_lo_propuesto: { campo: 'edad' },
     confirmar: { linea: 9 },
     cambiar_codigos: { linea: 13, poner: ['AL9771'] },
+    elegir_registro: { tipo: 'paciente', registro: 'Rosario Torrecilla' },
+    descartar_linea: { linea: 3 },
+    anadir_prueba: { texto: 'IgE merluza', codigos: ['AL9771'] },
   }
   for (const t of TOOLS.filter(t => t.changes)) {
     expect({ tool: t.spec.name, hasCase: t.spec.name in CASES }).toEqual({ tool: t.spec.name, hasCase: true })
@@ -161,4 +164,56 @@ test('while the panel is open, a shell command that would decide through the API
   expect(deleting.deny).toBeDefined()
   const fine = (await $.tool.call({ tool: 'Bash', command: 'curl -s localhost:3000/api/batches' })) as { deny?: string }
   expect(fine.deny).toBeUndefined()
+})
+
+test('Claude reads the document itself, as a second opinion that changes nothing', async ($, on) => {
+  const sent = fakeApp(on)
+  const seen = watch(on)
+  await openTheDemoDocument($)
+  const before = seen.allLogs().length
+  const from = sent.length
+  for (const input of [{ campo: 'la fecha' }, { linea: 13 }, { pagina: 2 }]) {
+    const r = (await $.tool.call({ tool: 'mcp__verificador__ver_volante', ...input } as never)) as { text?: string; content?: { type: string }[] }
+    expect(r.content?.filter(c => c.type === 'image').length).toBe(1)
+    expect(String(r.text)).toMatch(/segunda opinión/)
+  }
+  expect(seen.allLogs().length).toBe(before)
+  expect(sent.slice(from).filter(s => s.method !== 'GET')).toEqual([])
+})
+
+test('records and lines by chat: links, a line dropped and one added, each logged', async ($, on) => {
+  fakeApp(on)
+  const seen = watch(on)
+  await openTheDemoDocument($)
+  expect(await say($, 'vinculaciones')).toMatch(/Paciente: enlazado con Rosario Torrecilla Tovar/)
+  expect(await say($, 'buscar_en_lis', { tipo: 'medico', texto: 'Plinio' })).toMatch(/M0006, Plinio Díez Chacón/)
+  expect(await say($, 'elegir_registro', { tipo: 'mutua', ninguno: true })).toMatch(/La mutua: sin registro, es nuevo/)
+  expect(await say($, 'elegir_registro', { tipo: 'medico', registro: 'M0006' })).toMatch(/enlazado con Plinio Díez Chacón/)
+  expect(await say($, 'descartar_linea', { linea: 3 })).toMatch(/descartada/)
+  expect(seen.draft?.chosen['t:2']).toBeNull()
+  expect(await say($, 'descartar_linea', { linea: 3, recuperar: true })).toMatch(/recuperada/)
+  expect(seen.draft?.chosen['t:2']).toEqual(['BQ6057'])
+  expect(await say($, 'anadir_prueba', { texto: 'IgE merluza', codigos: ['XX0000'] })).toMatch(/No están en el catálogo/)
+  expect(await say($, 'anadir_prueba', { texto: 'IgE merluza', codigos: ['AL9771'] })).toMatch(/línea 22/)
+  expect(seen.draft?.added.map(a => a.codes)).toEqual([['AL9771']])
+  expect(await say($, 'descartar_linea', { linea: 22 })).toMatch(/quitada/)
+  expect(seen.draft?.added).toEqual([])
+  const logged = seen.allLogs().filter(l => l.by === 'claude').slice(-7)
+  expect(logged.map(l => l.who)).toEqual(Array(7).fill(DICTATED_BY))
+})
+
+test('deleting a batch and starting over are the panel\'s, each after a confirmation', async ($, on) => {
+  const sent = fakeApp(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: false })
+  await say($, 'crear_lote', { cantidad: 3, modelo: 'qwen', manuscritos: true, idioma: 'ca' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'batch-delete' })
+  expect(sent.filter(deciding)).toEqual([])
+  expect(await ui.find({ key: 'confirm-yes' })).toBeDefined()
+  await ui.press({ key: 'confirm-yes' })
+  expect(sent.filter(deciding).map(s => `${s.method} ${s.path}`)).toEqual([`DELETE /api/batches/${BATCH_ID}`])
+  await ui.press({ key: 'start-over' })
+  await ui.press({ key: 'confirm-yes' })
+  expect(sent.filter(deciding).map(s => s.method + ' ' + s.path).at(-1)).toBe('DELETE /api/session')
+  await ui.unmount()
 })
