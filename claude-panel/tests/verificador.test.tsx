@@ -17,7 +17,9 @@ const IN_PANEL = `${TECHNICIAN}, en el panel`
 
 /** A tool, called as the model calls it: by its listed name. */
 async function say($: Engine, name: string, input: Record<string, unknown> = {}): Promise<string> {
-  const r = (await $.tool.call({ tool: `mcp__verificador__${name}`, ...input } as never)) as { text?: string }
+  const r = (await $.tool.call({ tool: `mcp__verificador__${name}`, ...input } as never)) as { result?: unknown; text?: string }
+  // A registered tool's result is its text: the engine refuses any other shape.
+  expect(typeof r.result).toBe('string')
   return String(r.text ?? '')
 }
 

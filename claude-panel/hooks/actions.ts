@@ -47,10 +47,13 @@ export type Ctx = { app: App; specs: Specs }
 
 let specsCache: Specs | null = null
 
-/** schema/fields.json, the one place the fields are configured: beside the mod's folder, or in the session's. */
+/** schema/fields.json, the one place the fields are configured: in the session's repository, or beside the mod's folder. */
 async function specsOf($: $): Promise<Specs> {
   if (specsCache) return specsCache
-  for (const path of [`${$.plugin.root}/../schema/fields.json`, 'schema/fields.json']) {
+  // The session's repository first: the mod may be read from a link, and the shell may have moved.
+  const repo = await $.session.repo().catch(() => null)
+  const places = [repo ? `${repo.root}/schema/fields.json` : null, `${$.plugin.root}/../schema/fields.json`, 'schema/fields.json']
+  for (const path of places.filter((p): p is string => p !== null)) {
     try {
       specsCache = specsFrom(String(await $.fs.read(path)))
       return specsCache

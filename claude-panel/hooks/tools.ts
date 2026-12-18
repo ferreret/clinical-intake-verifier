@@ -32,6 +32,7 @@ import {
 import {
   checkOf,
   codesKey,
+  cap,
   codesText,
   confirm,
   explainField,
@@ -103,10 +104,10 @@ async function itemOf($: $, ctx: Ctx, input: Record<string, unknown>): Promise<{
     const tests = items.filter(i => i.kind === 'test')
     if (linea >= 1 && linea <= tests.length) {
       const item = tests[linea - 1]!
-      return { item, addedKey: null, label: labelOf(item) }
+      return { item, addedKey: null, label: cap(labelOf(item)) }
     }
     const added = draft.added[linea - tests.length - 1]
-    if (added) return { item: null, addedKey: added.key, label: `línea ${linea}, añadida a mano${added.text ? ` («${added.text}»)` : ''}` }
+    if (added) return { item: null, addedKey: added.key, label: `Línea ${linea}, añadida a mano${added.text ? ` («${added.text}»)` : ''}` }
     throw new Error(`no hay línea ${linea}: el documento tiene ${tests.length} leídas${draft.added.length ? ` y ${draft.added.length} añadidas` : ''}`)
   }
   const campo = str(input.campo)
@@ -612,7 +613,7 @@ async function confirmar($: $, ctx: Ctx, input: Input): Promise<Answer> {
     const { item, label } = await itemOf($, ctx, input)
     if (!item) return { text: 'Una línea añadida no se confirma: basta con que tenga códigos.' }
     const check = checkOf(item, draft)
-    if (draft.confirmed.includes(item.key)) return { text: `${label} ya estaba confirmado.` }
+    if (draft.confirmed.includes(item.key)) return { text: `${label}: ya lo habías confirmado.` }
     if (!check.confirmable) {
       const light = lightOf(item)
       const why =
@@ -623,7 +624,7 @@ async function confirmar($: $, ctx: Ctx, input: Input): Promise<Answer> {
     }
     const value = item.kind === 'field' ? `«${item.fused.value}»` : codesText(item.line.mapping.codes ?? [], draft.names)
     await change($, ctx, 'claude', item.key, d => confirm(d, item.key), `${label}: confirmado tal como se propuso, ${value}.`)
-    return { text: `Confirmado ${label}: ${value}.` }
+    return { text: `${label}: confirmado tal como se propuso, ${value}.` }
 }
 
 async function cambiar_codigos($: $, ctx: Ctx, input: Input): Promise<Answer> {
