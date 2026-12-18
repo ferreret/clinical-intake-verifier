@@ -110,14 +110,6 @@ export async function log($: $, ctx: Ctx, by: By, what: string, item?: string, d
   return entry
 }
 
-export async function switchTechnician($: $, ctx: Ctx, id: string): Promise<AppSession> {
-  await leaveDoc($, ctx)
-  const s = await ctx.app.pickTechnician(id)
-  await update($, sessionAtom, () => s)
-  await notice($, ctx, `Trabajas como ${s.technician?.name ?? id}.`)
-  return s
-}
-
 // ---------------------------------------------------------------- batches
 
 export async function loadBatches($: $, ctx: Ctx) {

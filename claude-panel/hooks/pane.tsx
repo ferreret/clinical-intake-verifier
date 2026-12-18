@@ -35,7 +35,6 @@ import {
   showBatch,
   showBatches,
   startOverFromPanel,
-  switchTechnician,
   turnPage,
   type Ctx,
 } from './actions'
@@ -207,7 +206,6 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
   )
 
   // ------------------------------------------------------------ header
-  const tech = session?.technician ?? null
   const inBatch = batch && screen.batchId === batch.batch.id ? batch : null
 
   function DocNav({ doc, batch }: { doc: OpenDoc; batch: BatchDetail }) {
@@ -266,15 +264,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
           <Text dimColor size="caption">
             datos sintéticos
           </Text>
-          {session ? (
-            <Select
-              key="technician"
-              label="Técnico"
-              value={tech?.id ?? ''}
-              options={session.technicians.map(t => ({ value: t.id, label: t.name }))}
-              onSelect={(v: string) => act(ctx => switchTechnician($, ctx, v))()}
-            />
-          ) : (
+          {session ? null : (
             <Button key="connect" onPress={act(async ctx => loadBatches($, ctx))}>
               Conectar
             </Button>
@@ -340,7 +330,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
         [
           talk.asked ? (
             <Text size="footnote" dimColor maxLines={2}>
-              <Text weight="semibold">{`${session?.technician?.name.split(' ')[0] ?? 'Tú'}: `}</Text>
+              <Text weight="semibold">Tú: </Text>
               {talk.asked}
             </Text>
           ) : null,
