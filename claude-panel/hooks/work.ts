@@ -134,7 +134,9 @@ export function checkOf(item: Item, draft: Draft): Check {
     const asProposed = needsCheck(item.fused.state) && v === (item.fused.value ?? '').trim()
     const confirmable = valid && asProposed && v !== ''
     const why =
-      item.spec.required && !v
+      !v && item.fused.reason === 'conflict'
+        ? 'el volante y los registros discrepan: elige uno, o dicta el valor'
+        : item.spec.required && !v
         ? 'es obligatorio y está vacío'
         : !valid
           ? `«${v}» no tiene la forma del campo`
@@ -361,7 +363,7 @@ export const STATES: Record<string, string> = {
 export const REASONS: Record<string, string> = {
   agree: 'El documento y los registros del laboratorio coinciden',
   lis_only: 'No está en el documento; tomado de los registros del laboratorio',
-  ai_only: 'Solo en el documento: los registros no pueden confirmarlo',
+  ai_only: 'Solo lo dice el documento',
   ai_only_doubtful: 'Solo en el documento, y la lectura parece dudosa',
   conflict: 'El documento y los registros discrepan; decide el técnico',
   candidate_agrees: 'Coincide con un registro aún no confirmado como de este paciente',
@@ -463,12 +465,12 @@ export function explainField(item: Extract<Item, { kind: 'field' }>, view: Propo
   out.push(f.ai ? `Leído: «${f.ai.value}»${f.ai.page ? `, en la página ${f.ai.page}` : ''}.` : 'No se leyó en el documento.')
   if (f.ai && f.ai.warnings.length > 0) out.push(`Con un aviso de la lectura: ${f.ai.warnings.join(', ')}.`)
   if (!spec.lis) out.push('Los registros del laboratorio no guardan este campo.')
-  else if (!f.lis) out.push('No hay registro enlazado, así que los registros no pueden confirmarlo.')
+  else if (!f.lis) out.push('No hay registro enlazado que lo confirme.')
   else {
     const who = view.records[f.lis.recordId]?.title ?? f.lis.recordId
     out.push(`Registros: ${who} guarda «${f.lis.value}»${f.lis.confirmed ? '' : ', un registro aún no confirmado como el de este documento'}.`)
   }
-  out.push(`${REASONS[f.reason] ?? f.reason}: ${LIGHTS[f.state]}.`)
+  out.push(`${REASONS[f.reason] ?? f.reason}.`)
   out.push(f.value !== null && f.source ? `Propuesto: «${f.value}», ${SOURCES[f.source]}.` : 'Propuesto: nada, decide el técnico.')
   const selected = (draft.values[item.key] ?? '').trim()
   if (selected !== (f.value ?? '').trim()) out.push(selected ? `Seleccionado ahora: «${selected}», cambiado.` : 'Seleccionado ahora: vacío.')

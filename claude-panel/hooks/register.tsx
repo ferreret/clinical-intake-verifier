@@ -108,7 +108,7 @@ export const register: Register = (on, options) => {
   })
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
-    renderPane($, $.ui.resolve(e), { columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows, placement: e.props.placement }, options, specs),
+    renderPane($, $.ui.resolve(e), { columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows, placement: e.props.placement, surface: e.surface }, options, specs),
   )
 
   on('tool.run', { tool: TOOL_PATTERN }, async ($, e) => {

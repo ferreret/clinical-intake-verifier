@@ -28,7 +28,6 @@ export const EMPTY_SCREEN: Screen = {
   page: 1,
   focus: null,
   showPage: false,
-  showAll: false,
   confirm: null,
   rejecting: false,
   rejectReason: 'illegible',

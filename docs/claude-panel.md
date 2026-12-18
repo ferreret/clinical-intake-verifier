@@ -46,21 +46,27 @@ scrolled:
 - **Header:** the batch and the document ("2 de 3"), with previous and next; the technician
   (one of the synthetic ones, changed there); and «Ampliar», which asks for the whole window,
   to work by voice (Escape, or «Reducir», gives the chat back).
-- **The decision bar,** right under it: how many things are left to resolve, Approve, Reject
-  (with the app's reasons and a note) and leave for later.
+- **The decision bar,** right under it: how many things are left to resolve and how far the
+  review is (a bar, "7 de 10"), Approve, Reject (with the app's reasons and a note) and leave
+  for later.
 - **Two columns, where there is room** (from 90 columns): the page on the left, fitted to the
   panel's height, with page buttons and the box of the item being talked about drawn on it;
   the work on the right. A narrower panel stacks them and shows the page only on request: the
   crop in the detail is what is being looked at.
-- **The work:**
-  - *Por resolver:* the red and orange items not yet settled, one row each, with their
-    buttons (the document's value or the records', Confirm, a code removed);
+- **The work,** in cards:
+  - *Por resolver:* the red and orange items not yet settled, one row each, with why in a
+    few words (the document and the records disagree, only the document says it, chosen by
+    the model) and their buttons (the document's value or the records', Confirm, a code
+    removed);
   - *the detail* of the item being talked about: its crop magnified, then what was read, what
     the records say, what is proposed and why;
-  - *the links* to patient, physician and insurer;
-  - *lo demás,* folded: the green items and those already settled. They are approved with
-    the document too, so they are one press away;
-  - *the change log*, its last entries, with the author of each change.
+  - *the request as it stands,* always in view: every field, by group, and every line with
+    its codes, exactly as Approve would send them, marked when changed or confirmed. Each
+    group's header carries its record (the patient, physician or insurer linked, a candidate,
+    or none). Green items need no press, but they are approved with the document, so they are
+    on screen to be read;
+  - *the change log*, its last entries, each with its author: «Claude · dictado por Lucía»
+    or «Lucía · en el panel».
 - **No document open:** the batches with their progress by state, and «5 al azar»; one
   batch, its documents with their reds and oranges. Anything finer is asked for in the chat.
 - Deleting a batch and starting from scratch are buttons too, each after a confirmation. The
@@ -69,8 +75,11 @@ scrolled:
 ## The model's tools
 
 Named in Spanish, so that a spoken request finds them; answers are short sentences that can
-be read aloud. Each tool that changes something writes its line in the change log, and the
-panel highlights what it touched.
+be read aloud, with numbers, document numbers and codes said digit by digit ("2 0 2 6", never
+"two thousand twenty-six"), as a technician checking them needs. What is left to resolve is
+said grouped: first what needs a decision, with why, then the orange ones named in a row.
+Each tool that changes something writes its line in the change log, and the panel highlights
+what it touched.
 
 | Tool | Does | Changes |
 |---|---|---|
@@ -163,7 +172,7 @@ answers for the demo document, taken from the app in replay mode by
   is logged as the technician's own;
 - the panel: it draws on the terminal and the desktop; wide, the page sits beside the work
   no taller than the panel, and narrow it shows on request; the item talked about shows its
-  crop, and what is not pending unfolds with a press; Approve sends exactly the values and
+  crop; the whole request, every field and line, is in view without a press; Approve sends exactly the values and
   codes on screen; deleting a batch or starting over asks first;
 - the second opinion: `ver_volante` hands Claude an image and changes nothing.
 

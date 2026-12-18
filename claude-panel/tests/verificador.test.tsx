@@ -136,12 +136,15 @@ test('the panel draws on the terminal and the desktop, and its presses are the t
   expect(await narrow.find({ type: 'Image', key: 'page' })).toBeUndefined()
   await narrow.press({ key: 'page-toggle' })
   expect(await narrow.find({ type: 'Image', key: 'page' })).toBeDefined()
-  // The item being talked about shows its crop in the detail; what is not pending is folded.
+  // The item being talked about shows its crop in the detail.
   await narrow.press({ key: 'focus-f:FechaNacimiento' })
   expect(await narrow.find({ type: 'Image', key: 'crop' })).toBeDefined()
+  // The whole request is in view, unfolded: a green field and every line, with its codes.
   expect(await narrow.find({ key: 'focus-f:Paciente' })).toBeUndefined()
-  await narrow.press({ key: 'rest-toggle' })
-  expect(await narrow.find({ key: 'focus-f:Paciente' })).toBeDefined()
+  expect(await narrow.find({ key: 'see-f:Paciente' })).toBeDefined()
+  expect(await narrow.find({ key: 'see-f:FechaNacimiento' })).toBeDefined()
+  expect((await narrow.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('see-t:')).length).toBe(21)
+  expect(await narrow.find({ type: 'Text', text: /^AL9088$/ })).toBeDefined()
   await narrow.unmount()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
