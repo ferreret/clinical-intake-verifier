@@ -113,6 +113,9 @@ test('every tool that changes something logs its author', async ($, on) => {
 test('the panel draws on the terminal and the desktop, and its presses are the technician\'s', async ($, on) => {
   const sent = fakeApp(on)
   const seen = watch(on)
+  // The engine's own start and end of a turn, beneath the mod's hooks, as fakeApp is the app.
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  on('turn.complete', (_, e) => ({ text: e.answer }))
   await openTheDemoDocument($)
   for (const surface of ['terminal', 'desktop'] as const) {
     const ui = await $.ui.mount({ ...PANE, surface })
@@ -145,7 +148,23 @@ test('the panel draws on the terminal and the desktop, and its presses are the t
   expect(await narrow.find({ key: 'see-f:FechaNacimiento' })).toBeDefined()
   expect((await narrow.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('see-t:')).length).toBe(21)
   expect(await narrow.find({ type: 'Text', text: /^AL9088$/ })).toBeDefined()
+  // Beside the chat, the conversation is not repeated.
+  expect(await narrow.find({ type: 'Text', text: /LA CONVERSACIÓN/ })).toBeUndefined()
   await narrow.unmount()
+
+  // With the whole window the chat is hidden: the panel shows what was asked and answered.
+  await $.turn.start({ text: '¿Qué me queda?', turnId: 'turn-1' })
+  const full = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'full', bodyColumns: 160, scroll: { offset: 0, bodyRows: 45 } } })
+  expect(await full.find({ type: 'Text', text: /LA CONVERSACIÓN/ })).toBeDefined()
+  expect(await full.find({ type: 'Text', text: /¿Qué me queda\?/ })).toBeDefined()
+  expect(await full.find({ type: 'Text', text: /Claude está en ello/ })).toBeDefined()
+  await $.turn.complete({ answer: 'Quedan **3** cosas:\n- la fecha\n- la edad', turnId: 'turn-1', durationMs: 10, isAborted: false, reason: 'answer' })
+  await full.unmount()
+  const answered = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'full', bodyColumns: 160, scroll: { offset: 0, bodyRows: 45 } } })
+  expect(await answered.find({ type: 'Text', text: /^Quedan 3 cosas:$/ })).toBeDefined()
+  expect(await answered.find({ type: 'Text', text: /^• la edad$/ })).toBeDefined()
+  expect(await answered.find({ type: 'Text', text: /Claude está en ello/ })).toBeUndefined()
+  await answered.unmount()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'ai-f:FechaNacimiento' })

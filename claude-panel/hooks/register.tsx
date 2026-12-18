@@ -24,6 +24,13 @@ import type { Specs } from './work'
 // The shared values this file reads or writes (state.ts says why each file declares its own).
 const batchesAtom = atom({ plugin: 'verificador', key: 'batches' } as const, [], { shape: 'batches-1' })
 const openAtom = atom({ plugin: 'verificador', key: 'open' } as const, false, { shape: 'open-1' })
+const talkAtom = atom({ plugin: 'verificador', key: 'talk' } as const, { asked: null, answer: null, thinking: false }, { shape: 'talk-1' })
+
+/** What the technician said, as the panel quotes it: a message the app wraps (`<…>`) is not theirs to quote. */
+function askedOf(text: string): string | null {
+  const t = text.replace(/\s+/g, ' ').trim()
+  return t && !t.startsWith('<') ? t.slice(0, 240) : null
+}
 
 
 type $ = EngineInterface
@@ -112,6 +119,23 @@ export const register: Register = (on, options) => {
     // would draw as its batch until a tool ran.
     if (!specs) specs = await ctxOf($, options).then(c => c.specs, () => null)
     return renderPane($, $.ui.resolve(e), { columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows, placement: e.props.placement, surface: e.surface }, options, specs)
+  })
+
+  // The chat's last exchange, kept while the panel is open: «Ampliar» hides the chat, and a
+  // technician working by voice still reads what was asked and answered, in the panel.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && (await read($, openAtom))) {
+      const asked = askedOf(e.text)
+      await update($, talkAtom, t => ({ asked: asked ?? t.asked, answer: asked ? null : t.answer, thinking: true }))
+    }
+    return next(e)
+  })
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    if (e.agentId === undefined && (await read($, openAtom))) {
+      await update($, talkAtom, t => ({ ...t, answer: e.answer.trim() || t.answer, thinking: false }))
+    }
+    return done
   })
 
   on('tool.run', { tool: TOOL_PATTERN }, async ($, e) => {
