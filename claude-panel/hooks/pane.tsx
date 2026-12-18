@@ -148,11 +148,12 @@ function plainLines(md: string, max: number): string[] {
   return lines.length > max ? [...lines.slice(0, max - 1), `${lines[max - 1]} …`] : lines
 }
 
-/** Who made a change, short: «Claude · dictado por Lucía», «Lucía · en el panel». */
+/**
+ * Who made a change, as the one user at the panel reads it: «Tú · en el panel», «Claude ·
+ * dictado por ti». The entry itself keeps the user's name, as the document's record does.
+ */
 function authorOf(l: LogEntry): string {
-  const first = (name: string) => name.trim().split(/\s+/)[0] ?? name
-  if (l.by === 'claude') return `Claude · dictado por ${first(l.who.replace(/^Claude, dictado por /, ''))}`
-  return `${first(l.who.replace(/, en el panel$/, ''))} · en el panel`
+  return l.by === 'claude' ? 'Claude · dictado por ti' : 'Tú · en el panel'
 }
 
 export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat, options: Record<string, unknown>, specs: Specs | null): Promise<RenderElement> {
