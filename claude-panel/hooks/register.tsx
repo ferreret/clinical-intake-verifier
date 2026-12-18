@@ -107,9 +107,12 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) =>
-    renderPane($, $.ui.resolve(e), { columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows, placement: e.props.placement, surface: e.surface }, options, specs),
-  )
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    // After a reload the module starts with no fields: read them here, or the open document
+    // would draw as its batch until a tool ran.
+    if (!specs) specs = await ctxOf($, options).then(c => c.specs, () => null)
+    return renderPane($, $.ui.resolve(e), { columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows, placement: e.props.placement, surface: e.surface }, options, specs)
+  })
 
   on('tool.run', { tool: TOOL_PATTERN }, async ($, e) => {
     const name = String(e.tool).replace(PREFIX, '')
