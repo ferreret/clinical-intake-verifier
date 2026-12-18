@@ -1,0 +1,160 @@
+# The verifier as a Claude Code panel, driven by chat and voice
+
+An experiment, asked for by the product owner on 2026-12-17 and reshaped on 2026-12-18: verify
+a request by talking to Claude Code, typing or by voice, while a panel beside the chat shows
+the document, the proposal and what is being touched. **The panel is the screen; the chat is
+the remote.** Claude also helps to review: it says what is red and why, compares it with the
+document and proposes, but it does not decide.
+
+It changes nothing in the web app or in the published demos. It is a second client of the
+app's API (`docs/workflow.md`, "API"), written as a Claude Code mod in `claude-panel/` and
+installed for this project only.
+
+## The rule: the thesis of the project
+
+"The AI is not the source of truth" holds here as everywhere else:
+
+- Claude may read, explain, look at the document, search the catalog and the LIS, and apply
+  the corrections the technician dictates.
+- **Approving and rejecting the document are only buttons of the panel**, like deleting a
+  batch or starting from scratch. No tool of the model approves, rejects, deletes or answers
+  a confirmation. Claude may say that nothing is left to resolve; the technician presses the
+  button. A test checks it: no registered tool calls `/approve` or `/reject`, or deletes
+  anything.
+- What Claude sees in the document is a second opinion: it never changes a value on its
+  own. If it thinks something is wrong, it says so and waits.
+- Every change carries its author: made in the panel ("Lucía Ferrer Ibáñez, in the panel"),
+  or dictated in the chat and applied by Claude ("Claude, dictated by Lucía Ferrer Ibáñez").
+  The document's change log shows both. The technician is the synthetic one picked in the
+  panel: the person who approves is the person who works.
+- Nor around it: while the panel is open, a shell command that would approve, reject or
+  delete through the app's API is refused too, so Claude cannot reach the same request by
+  another road.
+
+Confirming a red or orange item as proposed is a change like any other: the panel has a
+button for it, and Claude does it only for an item the technician names ("confirm the
+request number"), one at a time, never for everything at once. It is what the web screen's
+Alt+Enter does, and it is the technician's check, recorded with its author.
+
+## What the panel shows
+
+`/verificador` opens it. In Spanish, as the technician works in Spanish.
+
+- **Header:** the technician (one of the synthetic ones, changed there), the batch and the
+  document ("3 de 5"), with previous and next.
+- **No document open:** the batches with their progress by state, and "añadir 5 al azar".
+  Anything finer is asked for in the chat.
+- **The document:** the page as an image, with page buttons, and the box of the item being
+  talked about drawn on it.
+- **The proposal, compact:** the fields by group, each with its light and its selected
+  value, marked when changed; the lines with their codes. The item being talked about is
+  highlighted, with its detail (read, records, proposed and why) and, on request, its
+  magnified crop.
+- **The change log of the document**, with the author of each change.
+- **Buttons:** Approve; Reject, with the app's reasons and a note; and, after a confirmation,
+  delete the batch and start from scratch. A conflict can be settled with a click and a code
+  removed, but the panel does not copy the web screen: what it adds is the chat.
+
+## The model's tools
+
+Named in Spanish, so that a spoken request finds them; answers are short sentences that can
+be read aloud. Each tool that changes something writes its line in the change log, and the
+panel highlights what it touched.
+
+| Tool | Does | Changes |
+|---|---|---|
+| `ver_lotes` | The batches and their progress (the simulated reading). | – |
+| `crear_lote` | A batch of demo documents described in words ("five handwritten in Catalan", "three at random"), from what their goldens say, read by Gemini or the local Qwen (recorded). | yes |
+| `abrir_lote` | Shows a batch's documents. | – |
+| `ir_a_documento` | Next to verify, next, previous or by position. Opening locks it to the technician. | – |
+| `dejar_para_luego` | Releases the document, back to the batch. | – |
+| `resumen_documento` | What is green, orange and red, and why. | – |
+| `que_queda` | Red and orange items not resolved, conflicts, lines without codes; when none, says so and that approving is the technician's. | – |
+| `detalle_campo` | What was read (and on which page), what the records say, what is proposed and from where. | – |
+| `explicar_linea` | Why a line's codes were proposed: memory, catalog search or the model, with the candidates. | – |
+| `buscar_en_catalogo` | Tests and profiles of the catalog by name or code. | – |
+| `poner_valor` | Sets a field's value. | yes |
+| `elegir_fuente` | Settles a field with the document's value or the records'. | yes |
+| `volver_a_lo_propuesto` | A field or line back to what was proposed. | yes |
+| `confirmar` | Confirms one red or orange item as proposed, when the technician says so. | yes |
+| `cambiar_codigos` | Sets, adds or removes a line's codes (checked against the catalog). | yes |
+| `resaltar` | Highlights a field or line in the panel ("show me the date"). | – |
+
+Phase 2, being written:
+
+| Tool | Does | Changes |
+|---|---|---|
+| `ver_volante` | The page, or the crop of a field or line, as an image Claude reads itself: a second opinion. | – |
+| `vinculaciones` | Patient, physician and insurer: linked, candidates and why. | – |
+| `buscar_en_lis` | Searches the lab's records by name or number. | – |
+| `elegir_registro` | Links the document to a record, to none, or back to what was found. | yes |
+| `descartar_linea` | Drops a line that is not a test, or keeps it again. | yes |
+| `anadir_prueba` | Adds a test the reading missed, with its catalog codes. | yes |
+
+None approves, rejects, deletes a batch or starts from scratch.
+
+## How it works
+
+- **The mod** (`claude-panel/`): `plugin.json`, one hooks module, a state contract, tests.
+  It has no Node and no DOM: it reaches the app with `$.http.fetch` on the local URL (the
+  page images with `$.http.stream`, or `curl` when that fails), and draws the box on a page,
+  or cuts a crop, with ImageMagick (`magick`, or `convert`) through `$.process.run`. Without
+  ImageMagick the page is shown without the box.
+- **The fields** come from `schema/fields.json`, the one place they are configured, read from
+  the repository: the mod has no list of its own.
+- **The work in progress** lives in the session's state, as the web screen keeps it in the
+  page: the values, codes, confirmations, added lines and chosen records, until the
+  technician approves. Approving sends exactly the `Approval` the web screen sends, and the
+  server checks it all again.
+- **Its own sandbox:** the panel keeps its sandbox cookie across sessions, so its batches
+  are there the next day; starting from scratch makes a new one. Opening a document locks it
+  as the web screen does, and the panel renews the lock while it is open.
+- **Always registered:** the command and the tools are registered at every session start,
+  never only in an interactive one. The desktop app, and with it the voice call, starts the
+  session as the SDK does (not interactive, no screen at first; its screen connects later),
+  so a guard there would hide the panel. What needs a screen (polling a batch being read,
+  renewing a lock) runs only while the panel is open.
+
+## Data: synthetic only
+
+- Replay mode (the default `APP_MODE`) with the demo's synthetic set: no keys, no cost, and
+  always the same, which is what a demo needs.
+- Never the real documents or the private set. Everything that goes through the chat,
+  images of the document included, leaves the machine for Anthropic.
+
+## Installed for this project only
+
+The mod is its own marketplace (`claude-panel/.claude-plugin/marketplace.json`). From the
+repository's root:
+
+```bash
+claude plugin marketplace add ./claude-panel --scope local
+claude plugin install verificador@verificador-local --scope local
+```
+
+`local` writes to `.claude/settings.local.json`, which git ignores: the panel appears in
+sessions opened in this repository and nowhere else (checked: a session started elsewhere
+lists neither the plugin nor its command and tools). A marketplace that is a folder is read
+from the folder itself, so an edit reaches a session with `/reload-plugins`.
+
+Then start the app (`npm run dev` in `web/`, replay mode) and type `/verificador`.
+
+## Tests
+
+`claude plugin validate claude-panel` and `claude plugin test claude-panel`. The tests run
+the mod against a fake app that answers from `claude-panel/tests/fixture.ts`: the real API's
+answers for the demo document, taken from the app in replay mode by
+`claude-panel/tests/make_fixture.py` (run it again when the API changes). They check:
+
+- the rule: no registered tool's name approves, rejects, deletes or starts over; the whole
+  demo is walked by chat to "nothing left", every tool is then called once more, and none
+  sent `/approve`, `/reject` or a `DELETE`; with the panel open, a shell command that would
+  is refused;
+- the authors: every tool that changes something leaves exactly one log line, "Claude,
+  dictated by" the technician, and a tool that only reads leaves none; a press in the panel
+  is logged as the technician's own;
+- the panel: it draws on the terminal and the desktop, and Approve sends exactly the values
+  and codes on screen.
+
+They do not cover the voice: a spoken request reaches the same tools as a typed one, but
+that path was not tested.

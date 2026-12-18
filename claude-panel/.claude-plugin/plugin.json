@@ -1,0 +1,25 @@
+{
+  "name": "verificador",
+  "version": "0.1.0",
+  "description": "The clinical intake verifier as a panel, driven by chat and voice: Claude reads, explains and applies what the technician dictates; approving and rejecting stay the technician's buttons. Synthetic data only.",
+  "types": "./types/index.d.ts",
+  "network": {
+    "hosts": [
+      "localhost:3000"
+    ]
+  },
+  "userConfig": {
+    "appUrl": {
+      "type": "string",
+      "title": "App URL",
+      "description": "Where the verifier's web app answers (npm run dev in web/, replay mode).",
+      "default": "http://localhost:3000"
+    },
+    "deferTools": {
+      "type": "boolean",
+      "title": "Tools behind tool search",
+      "description": "Off: the panel's tools are in the prompt from the start, which a spoken request needs. On: they load when asked for, lighter for sessions that do not use the panel.",
+      "default": false
+    }
+  }
+}

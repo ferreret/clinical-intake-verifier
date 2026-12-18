@@ -1,0 +1,162 @@
+/**
+ * The mod's rule, checked: the chat reads, explains and applies what the technician dictates,
+ * and every change it makes is logged with its author; deciding on a document and throwing
+ * work away are the panel's buttons alone (docs/claude-panel.md, "The rule").
+ */
+import { expect, test, type Engine } from 'claude-code/testing'
+
+import { TOOLS } from '../hooks/tools'
+import { pendingOf, specsFrom } from '../hooks/work'
+import { DOC_ID, deciding, fakeApp, PANE, TECHNICIAN, watch, type Seen } from './app'
+import { FIELDS } from './fixture'
+
+
+const DICTATED_BY = `Claude, dictado por ${TECHNICIAN}`
+const IN_PANEL = `${TECHNICIAN}, en el panel`
+
+
+/** A tool, called as the model calls it: by its listed name. */
+async function say($: Engine, name: string, input: Record<string, unknown> = {}): Promise<string> {
+  const r = (await $.tool.call({ tool: `mcp__verificador__${name}`, ...input } as never)) as { text?: string }
+  return String(r.text ?? '')
+}
+
+/** The demo's start, by chat: a batch of three handwritten Catalan documents, and its second one open. */
+async function openTheDemoDocument($: Engine) {
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: false })
+  await say($, 'crear_lote', { cantidad: 3, modelo: 'qwen', manuscritos: true, idioma: 'ca' })
+  return say($, 'ir_a_documento', { posicion: 2 })
+}
+
+/** Confirms, one named item at a time, whatever is still pending: as the technician would dictate it. */
+async function confirmTheRest($: Engine, seen: Seen) {
+  const left = pendingOf(seen.doc!.view, specsFrom(JSON.stringify(FIELDS)), seen.draft!)
+  for (const p of left) {
+    const line = /^t:(\d+)$/.exec(p.key)
+    await say($, 'confirmar', line ? { linea: Number(line[1]) + 1 } : { campo: p.key.slice(2) })
+  }
+  return left
+}
+
+test('the registered tools are the chat\'s: none approves, rejects, deletes or starts over', async ($, on) => {
+  const registered: string[] = []
+  fakeApp(on, registered)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: false })
+
+  expect(registered).toEqual(TOOLS.map(t => t.spec.name))
+  for (const name of registered) expect(name).not.toMatch(/aprob|rechaz|borr|elimin|empez|descart.*lote|approve|reject|delete/i)
+})
+
+test('the whole demo by chat reaches ready-to-approve, and no tool ever decides', async ($, on) => {
+  const sent = fakeApp(on)
+  const seen = watch(on)
+
+  expect(await openTheDemoDocument($)).toMatch(/synth-000011/)
+  const created = sent.find(s => s.method === 'POST' && s.path === '/api/batches')
+  expect(created?.body).toEqual({ provider: 'local', name: expect.any(String), documents: ['synth-000010.pdf', 'synth-000011.pdf', 'synth-000012.pdf'] })
+
+  expect(await say($, 'resumen_documento')).toMatch(/Fecha de nacimiento/)
+  expect(await say($, 'que_queda')).toMatch(/Fecha de nacimiento/)
+  expect(await say($, 'detalle_campo', { campo: 'la fecha' })).toMatch(/04\/04\/2006/)
+  expect(await say($, 'elegir_fuente', { campo: 'la fecha', fuente: 'volante' })).toMatch(/04\/04\/2006/)
+  expect(await say($, 'explicar_linea', { linea: 9 })).toMatch(/AL9088/)
+  expect(await say($, 'buscar_en_catalogo', { texto: 'IgE merluza' })).toMatch(/AL9771/)
+  expect(await say($, 'cambiar_codigos', { linea: 13, poner: ['AL9771'] })).toMatch(/AL9771/)
+  expect(await say($, 'resaltar', { campo: 'edad' })).toMatch(/resaltado/)
+
+  // The rest, one item at a time, each named.
+  expect((await confirmTheRest($, seen)).length).toBeGreaterThan(0)
+  expect(await say($, 'que_queda')).toMatch(/No queda nada por resolver.*pulsa Aprobar en el panel/s)
+
+  // Every other tool too, with what a person might say: still nothing decides.
+  for (const t of TOOLS) await say($, t.spec.name, { campo: 'fecha', linea: 1, texto: 'sodio', valor: '1', fuente: 'registros' })
+  expect(sent.filter(deciding)).toEqual([])
+
+  // Every change the chat made carries the technician who dictated it.
+  const logged = seen.allLogs().filter(l => l.by === 'claude')
+  expect(logged.length).toBeGreaterThan(5)
+  for (const l of logged) expect(l.who).toBe(DICTATED_BY)
+})
+
+test('every tool that changes something logs its author', async ($, on) => {
+  fakeApp(on)
+  const seen = watch(on)
+  await openTheDemoDocument($)
+  // What the technician would dictate to each; a changing tool missing here fails the test.
+  const CASES: Record<string, Record<string, unknown>> = {
+    crear_lote: { cantidad: 3, modelo: 'qwen', manuscritos: true, idioma: 'ca' },
+    poner_valor: { campo: 'edad', valor: '20' },
+    elegir_fuente: { campo: 'la fecha', fuente: 'registros' },
+    volver_a_lo_propuesto: { campo: 'edad' },
+    confirmar: { linea: 9 },
+    cambiar_codigos: { linea: 13, poner: ['AL9771'] },
+  }
+  for (const t of TOOLS.filter(t => t.changes)) {
+    expect({ tool: t.spec.name, hasCase: t.spec.name in CASES }).toEqual({ tool: t.spec.name, hasCase: true })
+    if (t.spec.name !== 'crear_lote') await say($, 'ir_a_documento', { posicion: 2 })
+    const before = seen.allLogs().length
+    await say($, t.spec.name, CASES[t.spec.name])
+    const added = seen.allLogs().slice(before)
+    expect({ tool: t.spec.name, authors: added.map(l => l.who) }).toEqual({ tool: t.spec.name, authors: [DICTATED_BY] })
+  }
+  // And a tool that only reads leaves no entry.
+  const before = seen.allLogs().length
+  for (const t of TOOLS.filter(t => !t.changes && t.spec.name !== 'ir_a_documento')) await say($, t.spec.name, { campo: 'fecha', linea: 1, texto: 'sodio' })
+  expect(seen.allLogs().length).toBe(before)
+})
+
+test('the panel draws on the terminal and the desktop, and its presses are the technician\'s', async ($, on) => {
+  const sent = fakeApp(on)
+  const seen = watch(on)
+  await openTheDemoDocument($)
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect(await ui.find({ type: 'Text', text: /Verificador/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Fecha de nacimiento/ })).toBeDefined()
+    expect(await ui.find({ key: 'approve' })).toBeDefined()
+    expect(await ui.find({ key: 'reject' })).toBeDefined()
+    await ui.unmount()
+  }
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'ai-f:FechaNacimiento' })
+  const last = seen.allLogs().at(-1)
+  expect(last?.who).toBe(IN_PANEL)
+  expect(last?.what).toMatch(/04\/04\/2006/)
+
+  // Aprobar with things still to see says what is missing and sends nothing.
+  await ui.press({ key: 'approve' })
+  expect(sent.filter(deciding)).toEqual([])
+  await ui.unmount()
+})
+
+test('approving is a press in the panel: it sends the values and codes shown', async ($, on) => {
+  const sent = fakeApp(on)
+  const seen = watch(on)
+  await openTheDemoDocument($)
+  await say($, 'elegir_fuente', { campo: 'la fecha', fuente: 'volante' })
+  await say($, 'cambiar_codigos', { linea: 13, poner: ['AL9771'] })
+  await confirmTheRest($, seen)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'approve' })
+  const approved = sent.filter(deciding)
+  expect(approved.map(s => `${s.method} ${s.path}`)).toEqual([`POST /api/documents/${DOC_ID}/approve`])
+  const body = approved[0]!.body as { fields: Record<string, string | null>; lines: string[][] }
+  expect(body.fields.FechaNacimiento).toBe('04/04/2006')
+  expect(body.lines[12]).toEqual(['AL9771'])
+  const mine = seen.allLogs().filter(l => /Aprobado/.test(l.what))
+  expect(mine.map(l => l.who)).toEqual([IN_PANEL, IN_PANEL])
+  await ui.unmount()
+})
+
+test('while the panel is open, a shell command that would decide through the API is refused', async ($, on) => {
+  fakeApp(on)
+  on('tool.call', { tool: 'Bash' }, () => ({ result: { stdout: 'ran' } }))
+  await openTheDemoDocument($)
+  const refused = (await $.tool.call({ tool: 'Bash', command: `curl -s -X POST http://localhost:3000/api/documents/${DOC_ID}/approve -d '{}'` })) as { deny?: string }
+  expect(String(refused.deny)).toMatch(/botones del panel/)
+  const deleting = (await $.tool.call({ tool: 'Bash', command: 'curl -X DELETE localhost:3000/api/batches/x' })) as { deny?: string }
+  expect(deleting.deny).toBeDefined()
+  const fine = (await $.tool.call({ tool: 'Bash', command: 'curl -s localhost:3000/api/batches' })) as { deny?: string }
+  expect(fine.deny).toBeUndefined()
+})

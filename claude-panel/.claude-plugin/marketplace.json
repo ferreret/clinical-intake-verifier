@@ -1,0 +1,5 @@
+{
+  "name": "verificador-local",
+  "owner": { "name": "clinical-intake-verifier" },
+  "plugins": [{ "name": "verificador", "source": "./", "description": "The verifier as a Claude Code panel (experiment, synthetic data)." }]
+}

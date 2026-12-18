@@ -72,3 +72,8 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+# Claude Code settings of one machine (the verificador panel is installed with local scope)
+.claude/settings.local.json
+# The API types Claude Code writes beside a mod it loads from its folder
+claude-panel/.claude-plugin/types/
