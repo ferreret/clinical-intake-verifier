@@ -70,8 +70,8 @@ function follow($: $, options: Options) {
   })
 }
 
-async function openPane($: $, options: Options) {
-  const placed = await $.ui.open({ id: PANE, title: 'Verificador' })
+async function openPane($: $, options: Options, placement?: 'full') {
+  const placed = await $.ui.open({ id: PANE, title: 'Verificador', ...(placement ? { placement } : {}) })
   if (!(await read($, openAtom))) await update($, openAtom, () => true)
   follow($, options)
   return placed
@@ -79,7 +79,7 @@ async function openPane($: $, options: Options) {
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'verificador', description: 'Abre el panel del verificador de peticiones clínicas (datos sintéticos)' })
+    await $.command.register({ name: 'verificador', description: 'Abre el panel del verificador de peticiones clínicas (datos sintéticos); «ampliar» lo abre en toda la ventana' })
     for (const tool of TOOLS) {
       await $.tool.register({ ...tool.spec, isDeferred: options.deferTools === true })
     }
@@ -93,8 +93,10 @@ export const register: Register = (on, options) => {
     return next(e)
   })
 
-  on('command.run', { command: 'verificador' }, async $ => {
-    const placed = await openPane($, options)
+  // `/verificador ampliar` asks for the whole window, as the panel's «Ampliar» does: a command
+  // the person types is theirs to ask with.
+  on('command.run', { command: 'verificador' }, async ($, e) => {
+    const placed = await openPane($, options, /ampl|full|grande|entera/i.test(e.args ?? '') ? 'full' : undefined)
     const ctx = await ctxOf($, options)
     specs = ctx.specs
     try {

@@ -234,12 +234,18 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
     )
   }
 
+  /** Asks for a seat; where the surface gives none, the panel says why rather than nothing happening. */
+  const askSeat = (placement: 'full' | undefined) =>
+    act(async ctx => {
+      const placed = await $.ui.open({ id: PANE, title: TITLE, ...(placement ? { placement } : {}) })
+      if (!placed.isPlaced) await notice($, ctx, `No se pudo ampliar: ${placed.reason ?? 'esta pantalla no lo permite'}. Prueba con /verificador ampliar.`, 'error')
+    })
   const seatButton = isFull ? (
-    <Button key="seat-dock" plain dimColor onPress={() => $.ui.open({ id: PANE, title: TITLE })}>
+    <Button key="seat-dock" plain dimColor onPress={askSeat(undefined)}>
       Reducir
     </Button>
   ) : (
-    <Button key="seat-full" plain dimColor onPress={() => $.ui.open({ id: PANE, title: TITLE, placement: 'full' })}>
+    <Button key="seat-full" plain dimColor onPress={askSeat('full')}>
       Ampliar ⤢
     </Button>
   )
