@@ -360,7 +360,7 @@ export const REASONS: Record<string, string> = {
   lis_only: 'No está en el documento; tomado de los registros del laboratorio',
   ai_only: 'Solo en el documento: los registros no pueden confirmarlo',
   ai_only_doubtful: 'Solo en el documento, y la lectura parece dudosa',
-  conflict: 'El documento y los registros discrepan: elige',
+  conflict: 'El documento y los registros discrepan; decide el técnico',
   candidate_agrees: 'Coincide con un registro aún no confirmado como de este paciente',
   chosen_record: 'Del registro que elegiste, que difiere del documento',
   candidate_only: 'Solo en un registro aún no confirmado como de este paciente',

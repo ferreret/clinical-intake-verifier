@@ -123,7 +123,7 @@ export const register: Register = (on, options) => {
       answer = { text: `No se pudo: ${(err as Error).message}.` }
     }
     return {
-      result: { text: answer.text },
+      result: answer.text,
       content: [
         { type: 'text', text: answer.text },
         ...(answer.images ?? []).map(png => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: png } })),
