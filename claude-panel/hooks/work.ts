@@ -318,6 +318,28 @@ export function fieldNames(specs: Specs): string {
   return specs.fields.map(s => `${s.name} (${s.label_es})`).join(', ')
 }
 
+// ---------------------------------------------------------------- the one real document
+
+/**
+ * The one real document the panel may open (docs/claude-panel.md, "Data"): a real volante,
+ * anonymized by the company and sent by it to be shown. The app serves it as a private set of
+ * that document alone; its folder, outside git, holds the password the app was started with,
+ * which the panel reads from there and never from the chat.
+ */
+export const REAL = { file: 'volante-real.pdf', password: 'samples_real/volante-real/password' } as const
+
+/** The real volante among a private set's documents, only when it is the one and only: null for any other set. */
+export function realOf(offered: BundledInfo[] | undefined): BundledInfo | null {
+  return offered?.length === 1 && offered[0]!.name === REAL.file ? offered[0]! : null
+}
+
+/** A batch's document the panel may open: a synthetic one, or the real volante; no other real one, from a private set or uploaded. */
+export function mayOpen(doc: { origin?: string; fileName: string }): boolean {
+  return doc.origin === 'bundled' || (doc.origin === 'private' && doc.fileName === REAL.file)
+}
+
+export const NOT_THE_REAL_ONE = 'es un documento real que no es el volante real: el panel no lo abre'
+
 /** The bundled documents a description in words picks, in order or at random. */
 export function pickBundled(
   docs: BundledInfo[],

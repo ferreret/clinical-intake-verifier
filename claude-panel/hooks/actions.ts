@@ -18,7 +18,10 @@ import {
   itemsOf,
   labelOf,
   lightOf,
+  mayOpen,
+  NOT_THE_REAL_ONE,
   pendingOf,
+  REAL,
   REJECT_REASONS,
   relinked,
   server,
@@ -62,6 +65,25 @@ async function specsOf($: $): Promise<Specs> {
     }
   }
   throw new Error('no se encuentra schema/fields.json: abre la sesión en el repositorio del verificador')
+}
+
+/**
+ * The real volante's password, from the local configuration: the first line of the file in its
+ * folder, outside git, that the app was started with (docs/claude-panel.md). Never from the
+ * chat. Null when there is none.
+ */
+export async function realPassword($: $): Promise<string | null> {
+  const repo = await $.session.repo().catch(() => null)
+  const places = [repo ? `${repo.root}/${REAL.password}` : null, `${$.plugin.root}/../${REAL.password}`]
+  for (const path of places.filter((p): p is string => p !== null)) {
+    try {
+      const first = String(await $.fs.read(path)).split(/\r?\n/)[0]?.trim()
+      if (first) return first
+    } catch {
+      // not there: the next place
+    }
+  }
+  return null
 }
 
 export async function ctxOf($: $, options: Record<string, unknown>): Promise<Ctx> {
@@ -133,9 +155,10 @@ export async function showBatches($: $, ctx: Ctx) {
   return loadBatches($, ctx)
 }
 
-export async function createBatch($: $, ctx: Ctx, by: By, provider: 'gemini' | 'local', name: string, documents: string[]) {
-  const { batch } = await ctx.app.createBatch(provider, name, documents)
-  await log($, ctx, by, `Lote «${batch.name}» creado: ${documents.length} documentos, leídos por ${provider === 'local' ? 'Qwen (modelo local)' : 'Gemini'}.`, undefined, null)
+export async function createBatch($: $, ctx: Ctx, by: By, provider: 'gemini' | 'local', name: string, documents: string[], privates: string[] = []) {
+  const { batch } = await ctx.app.createBatch(provider, name, documents, privates)
+  const count = documents.length + privates.length
+  await log($, ctx, by, `Lote «${batch.name}» creado: ${count} ${count === 1 ? 'documento, leído' : 'documentos, leídos'} por ${provider === 'local' ? 'Qwen (modelo local)' : 'Gemini'}.`, undefined, null)
   await loadBatches($, ctx)
   await showBatch($, ctx, batch.id)
   return batch
@@ -171,10 +194,26 @@ const decidedText = (view: ProposalView, s: AppSession | null) => {
 }
 
 /** Opens a document: locked to the technician, as the web screen does; read-only when decided or held by another. */
+/** A document as its batch lists it (with where it comes from): from the batch on screen, or null. */
+async function rowOf($: $, ctx: Ctx, docId: string): Promise<{ origin?: string; fileName: string } | null> {
+  const shown = await read($, batchAtom)
+  const there = shown?.documents.find(d => d.id === docId)
+  if (there) return there
+  const screen = await read($, screenAtom)
+  if (!screen.batchId) return null
+  const detail = await ctx.app.batch(screen.batchId).catch(() => null)
+  return detail?.documents.find(d => d.id === docId) ?? null
+}
+
 export async function openDoc($: $, ctx: Ctx, docId: string, takeOver = false): Promise<OpenDoc> {
+  // No real document but the real volante, checked on the batch's list before anything of it is
+  // asked for; and again on the document itself, for one the list did not have.
+  const row = await rowOf($, ctx, docId)
+  if (row && !mayOpen(row)) throw new Error(NOT_THE_REAL_ONE)
+  const view = await ctx.app.proposal(docId)
+  if (!mayOpen(view.document)) throw new Error(NOT_THE_REAL_ONE)
   const current = await read($, docAtom)
   if (current && current.view.document.id !== docId) await leaveDoc($, ctx)
-  const view = await ctx.app.proposal(docId)
   const session = await read($, sessionAtom)
   let since: string | null = current?.view.document.id === docId ? current.since : null
   let readOnly: string | null = null

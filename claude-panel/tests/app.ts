@@ -6,8 +6,20 @@
 import type { On } from 'claude-code'
 import { mock } from 'claude-code/testing'
 
-import type { Draft, LogEntry, OpenDoc } from '../types'
+import type { BatchDoc, Draft, LogEntry, OpenDoc } from '../types'
 import { BATCH, BATCHES, BUNDLED, CATALOG, FIELDS, PROPOSAL, SESSION } from './fixture'
+
+/**
+ * What a test changes in the app: a private set (its password, and the names it offers once
+ * unlocked), the local configuration's password file, and the batch's documents as the app
+ * lists them (the fixture's rows, renamed, given another origin or left out: synthetic data
+ * posing as real, as the web app's own private-set tests do).
+ */
+export type FakeOptions = {
+  privateSet?: { password: string; documents: string[] }
+  localPassword?: string
+  rows?: (row: BatchDoc) => BatchDoc | null
+}
 
 export type Sent = { method: string; path: string; body: unknown }
 
@@ -30,9 +42,13 @@ export const deciding = (s: Sent) =>
   /\/(approve|reject)$/.test(s.path) || (s.method === 'DELETE' && /^\/api\/(batches|session)\b/.test(s.path))
 
 /** The app's hooks; `registered` collects the tools the mod registers. */
-export function fakeApp(on: On, registered: string[] = []): Sent[] {
+export function fakeApp(on: On, registered: string[] = [], options: FakeOptions = {}): Sent[] {
   const sent: Sent[] = []
   let created = false
+  let unlocked = false
+  const row = options.rows ?? ((r: BatchDoc) => r)
+  const batch = { ...BATCH, documents: (BATCH.documents as BatchDoc[]).map(row).filter((r): r is BatchDoc => r !== null) }
+  const proposal = { ...PROPOSAL, document: row(PROPOSAL.document as BatchDoc) ?? PROPOSAL.document }
   mock.store(on)
   mock.clock(on)
 
@@ -43,7 +59,11 @@ export function fakeApp(on: On, registered: string[] = []): Sent[] {
     return { value: { tool: `mcp__verificador__${e.name}` } }
   })
   on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('fs.read', (_, e) => (e.path.endsWith('schema/fields.json') ? { value: JSON.stringify(FIELDS) } : { deny: 'no such file in a test' }))
+  on('fs.read', (_, e) => {
+    if (e.path.endsWith('schema/fields.json')) return { value: JSON.stringify(FIELDS) }
+    if (e.path.endsWith('samples_real/volante-real/password') && options.localPassword !== undefined) return { value: options.localPassword }
+    return { deny: 'no such file in a test' }
+  })
   // A page is a small blank PNG, fetched by curl (no stream in a test); no ImageMagick, so
   // the page is shown without its box and a crop is the whole page.
   on('process.run', (_, e) => {
@@ -71,15 +91,27 @@ export function fakeApp(on: On, registered: string[] = []): Sent[] {
       }
       return reply(SESSION)
     }
-    if (path === '/api/bundled') return reply(BUNDLED)
+    if (path === '/api/bundled') {
+      const set = options.privateSet
+      if (!set) return reply(BUNDLED)
+      const info = (name: string) => ({ name, pages: 1, scanned: true, handwritten: null, language: null, template: null })
+      return reply({ ...BUNDLED, privateSet: { unlocked }, ...(unlocked ? { private: set.documents.map(info) } : {}) })
+    }
+    if (path === '/api/private-set' && method === 'POST') {
+      if (!options.privateSet) return reply({ error: 'not found' }, 404)
+      if ((body as { password?: string }).password !== options.privateSet.password) return reply({ error: 'wrong password' }, 403)
+      unlocked = true
+      return reply({ unlocked: true })
+    }
     if (path === '/api/batches' && method === 'POST') {
       created = true
-      return reply({ batch: BATCH.batch })
+      const name = (body as { name?: string }).name
+      return reply({ batch: { ...BATCH.batch, name: name || BATCH.batch.name } })
     }
     if (path === '/api/batches') return reply({ batches: created ? BATCHES.batches.filter(b => b.id === BATCH_ID) : [] })
-    if (path === `/api/batches/${BATCH_ID}`) return method === 'DELETE' ? reply({ deleted: true }) : reply(BATCH)
-    if (path === `/api/documents/${DOC_ID}/proposal`) return reply(PROPOSAL)
-    if (path === `/api/documents/${DOC_ID}/open`) return reply({ document: { ...PROPOSAL.document, state: 'in_verification', lockedBy: 'T01', lockedAt } })
+    if (path === `/api/batches/${BATCH_ID}`) return method === 'DELETE' ? reply({ deleted: true }) : reply(batch)
+    if (path === `/api/documents/${DOC_ID}/proposal`) return reply(proposal)
+    if (path === `/api/documents/${DOC_ID}/open`) return reply({ document: { ...proposal.document, state: 'in_verification', lockedBy: 'T01', lockedAt } })
     if (path === `/api/documents/${DOC_ID}/release`) return reply({ released: true })
     if (path === `/api/documents/${DOC_ID}/approve` || path === `/api/documents/${DOC_ID}/reject`) return reply({ next: null })
     if (path === `/api/documents/${DOC_ID}/fusion`) {

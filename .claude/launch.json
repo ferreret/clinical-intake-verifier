@@ -47,6 +47,15 @@
         "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; fi; PRIVATE_SET_DIR=\"$PWD/samples_real/private-set\" PRIVATE_SET_PASSWORD=\"$(cat samples_real/private-set-local-test-password)\" exec npm --prefix web run dev"
       ],
       "port": 3000
+    },
+    {
+      "name": "web-volante-real",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "if [ -s \"$HOME/.nvm/nvm.sh\" ]; then . \"$HOME/.nvm/nvm.sh\"; fi; R=\"$PWD/samples_real/volante-real\"; PRIVATE_SET_DIR=\"$R\" PRIVATE_SET_PASSWORD=\"$(head -n1 \"$R/password\")\" LIS_TEMPLATE=\"$R/lis.sqlite\" APP_DATA_DIR=\"$R/state\" exec npm --prefix web run dev"
+      ],
+      "port": 3000
     }
   ]
 }

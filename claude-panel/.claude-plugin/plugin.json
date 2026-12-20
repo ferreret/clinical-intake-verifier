@@ -1,7 +1,7 @@
 {
   "name": "verificador",
   "version": "0.1.0",
-  "description": "The clinical intake verifier as a panel, driven by chat and voice: Claude reads, explains and applies what the technician dictates; approving and rejecting stay the technician's buttons. Synthetic data only.",
+  "description": "The clinical intake verifier as a panel, driven by chat and voice: Claude reads, explains and applies what the technician dictates; approving and rejecting stay the technician's buttons. Synthetic data, and one real volante sent by the company to be shown.",
   "types": "./types/index.d.ts",
   "network": {
     "hosts": [
