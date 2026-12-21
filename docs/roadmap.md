@@ -2270,6 +2270,14 @@ to be shown.
   another spelling of the first name (its Catalan form); the insurer, with the form's name as
   an alias. Loaded with `npm run seed-lis` into a copy of the demo's LIS template, so the
   demo's own records and memory are unchanged.
+- **Added on 2026-12-21, after the first rehearsal:** the insurer was new to the LIS, so none
+  of its lines had been approved for it, and all 25 came out orange (14 approved for other
+  insurers, 10 by catalog search, 1 by the model): 32 things to resolve, too many for a demo.
+  Prepared as well, outside version control: the lab's past approvals of that insurer's
+  printed form, its sixteen boxes approved three times each with the codes the app proposes,
+  as the demo's starting memory does for the synthetic insurers. They come out green; the
+  nine handwritten tests, with no such history, stay orange. Sixteen things to resolve on
+  opening. In the panel, «Por resolver» shows eight rows at most, the red ones first.
 - **A deviation from the commission, by the app's rules (not changed):** the commission
   asked for the patient linked and a patient datum in conflict with the records. The volante
   carries the patient's name and nothing else, and the app never links a person by name

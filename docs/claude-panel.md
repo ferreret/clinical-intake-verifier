@@ -161,8 +161,11 @@ private set of one deployment (`docs/roadmap.md`).
 - **Real:** the reading, Gemini's (`gemini-3.8-flash`, prompt 8, medium thinking), recorded
   untouched; `docs/roadmap.md` says how many readings were made and which one is kept.
   **Prepared, all invented:** the LIS records it meets (a patient with the document's name, a
-  physician with its licence number and another spelling of the first name, the insurer), the
-  missing catalog test, and what the technician dictates.
+  physician with its licence number and another spelling of the first name, the insurer); the
+  lab's past approvals of that insurer's printed form, its sixteen boxes approved three times
+  each with the codes the app proposes, so they come out green as the demo's starting memory
+  does for the synthetic insurers (the nine handwritten tests have no such history); the
+  missing catalog test; and what the technician dictates.
 - **How it is served:** the app's private set (`docs/deploy.md`, "A private set") with a set
   of one. The app is started with the folder as `PRIVATE_SET_DIR`, its LIS as `LIS_TEMPLATE`
   and its own `APP_DATA_DIR`, all inside the folder: the `web-volante-real` configuration in
@@ -289,8 +292,9 @@ corrections (7), and approving (8 and 9).
 
 1. «Crea un lote con el volante real.»
    [A batch of one document, read by Gemini, recorded.] «Ábrelo.»
-   [Four fields in red, the patient's and the physician's; twenty-five lines in orange, none
-   in red.]
+   [Four fields in red, the patient's and the physician's. Of the twenty-five lines, the
+   sixteen printed boxes are green, approved before for this insurer's form; the nine
+   handwritten ones are orange: sixteen things to resolve.]
 2. «La línea dieciocho dice T4 libre, y a mano no se entiende. ¿Por qué has leído eso? Mira
    el volante.»
    [Claude looks at the crop: strokes like «Tu Lbr». A handwritten 4 is easily taken for a u;
@@ -327,8 +331,8 @@ corrections (7), and approving (8 and 9).
    for by phone (prepared for the demo): Claude finds DHEA-S in the catalog, H O 2 0 4 4, and
    adds it as line 26.]
 8. «¿Qué me queda?»
-   [All orange: the request number, which only the document says, and twenty-four lines
-   whose codes need a look.]
+   [All orange: the request number, which only the document says, and eight handwritten
+   lines whose codes need a look.]
    «Confirma el número de petición.» [Claude confirms that one, as named.] The lines are
    confirmed in the panel, a click each, with the page beside them.
 9. «¿Qué me queda?»
