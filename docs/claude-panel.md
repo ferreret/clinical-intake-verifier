@@ -44,7 +44,8 @@ Alt+Enter does, and it is the technician's check, recorded with its author.
 It sits beside the chat, so it is laid out to be worked with everything in view, not
 scrolled:
 
-- **Header:** the batch and the document ("2 de 3"), with previous and next; and «Ampliar»,
+- **Header:** the batch and the document ("2 de 3"), with previous and next; what it shows
+  («datos sintéticos», or «volante real, anonimizado»); and «Ampliar»,
   which asks for the whole window,
   to work by voice (Escape, or «Reducir», gives the chat back). The chat is hidden then, so
   the panel shows its last exchange on top of the work: what the technician said, and
@@ -60,7 +61,9 @@ scrolled:
   - *Por resolver:* the red and orange items not yet settled, one row each, with why in a
     few words (the document and the records disagree, only the document says it, chosen by
     the model) and their buttons (the document's value or the records', Confirm, a code
-    removed);
+    removed). Eight rows at most, the red ones first, and how many wait below: they come up
+    as these are settled, so a long list (the real volante has 32) does not push the rest out
+    of view;
   - *the detail* of the item being talked about: its crop magnified, then what was read, what
     the records say, what is proposed and why;
   - *the request as it stands,* always in view: every field, by group, and every line with
@@ -214,9 +217,10 @@ answers for the demo document, taken from the app in replay mode by
   is logged as the technician's own;
 - the panel: it draws on the terminal and the desktop; wide, the page sits beside the work
   no taller than the panel, and narrow it shows on request; the item talked about shows its
-  crop; the whole request, every field and line, is in view without a press; with the whole
-  window, the chat's last question and answer show in the panel; Approve sends exactly the values and
-  codes on screen; deleting a batch or starting over asks first;
+  crop; the list to resolve shows eight rows at most, the red ones first; the whole request,
+  every field and line, is in view without a press; with the whole window, the chat's last
+  question and answer show in the panel, a spoken question as said; Approve sends exactly the
+  values and codes on screen; deleting a batch or starting over asks first;
 - the second opinion: `ver_volante` hands Claude an image and changes nothing;
 - the real volante (`claude-panel/tests/volante-real.test.tsx`): "create a batch with the real
   volante" makes a batch of that document alone, unlocking the set with the local password,

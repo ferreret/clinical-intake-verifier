@@ -180,6 +180,17 @@ export function pendingOf(view: ProposalView, specs: Specs, draft: Draft): Pendi
   return out
 }
 
+/**
+ * The rows «Por resolver» shows: what needs a decision (red) first, then the rest, at most
+ * `max`, so that a long list does not push the item talked about and the request out of view.
+ * The others come up as these are settled.
+ */
+export function pendingInView(pending: Pending[], max: number): { shown: Pending[]; hidden: number } {
+  const red = (p: Pending) => (p.light ?? 'red') === 'red'
+  const shown = [...pending.filter(red), ...pending.filter(p => !red(p))].slice(0, max)
+  return { shown, hidden: pending.length - shown.length }
+}
+
 /** What approving sends: exactly what the web screen sends (decide.ts, ApprovalInput). */
 export function approvalOf(view: ProposalView, specs: Specs, draft: Draft) {
   const items = itemsOf(view, specs)
@@ -333,9 +344,14 @@ export function realOf(offered: BundledInfo[] | undefined): BundledInfo | null {
   return offered?.length === 1 && offered[0]!.name === REAL.file ? offered[0]! : null
 }
 
+/** The real volante: the one real document the panel shows. */
+export function isReal(doc: { origin?: string; fileName: string }): boolean {
+  return doc.origin === 'private' && doc.fileName === REAL.file
+}
+
 /** A batch's document the panel may open: a synthetic one, or the real volante; no other real one, from a private set or uploaded. */
 export function mayOpen(doc: { origin?: string; fileName: string }): boolean {
-  return doc.origin === 'bundled' || (doc.origin === 'private' && doc.fileName === REAL.file)
+  return doc.origin === 'bundled' || isReal(doc)
 }
 
 export const NOT_THE_REAL_ONE = 'es un documento real que no es el volante real: el panel no lo abre'

@@ -46,10 +46,12 @@ import {
   explainField,
   explainLine,
   GROUPS,
+  isReal,
   itemsOf,
   labelOf,
   lightOf,
   LIGHTS,
+  pendingInView,
   pendingOf,
   pickBundled,
   plural,
@@ -99,6 +101,8 @@ const GRID_COLUMNS = 84
 const TOP_ROWS = 6
 /** How many log entries show; the rest is in the document's record. */
 const LOG_ROWS = 6
+/** How many rows «Por resolver» shows: the rest come up as these are settled. */
+const PENDING_ROWS = 8
 
 /** Why an item is still to resolve, in a few words. */
 const FIELD_WHY: Record<string, string> = {
@@ -269,7 +273,7 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
         </Box>
         <Box flexDirection="row" alignItems="center" gap={1} flexShrink={0}>
           <Text dimColor size="caption">
-            datos sintéticos
+            {(doc ? isReal(doc.view.document) : Boolean(inBatch?.documents.some(isReal))) ? 'volante real, anonimizado' : 'datos sintéticos'}
           </Text>
           {session ? null : (
             <Button key="connect" onPress={act(async ctx => loadBatches($, ctx))}>
@@ -598,7 +602,8 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
       </Button>
     )
 
-  const pendingRows = pending.map(p => {
+  const inView = pendingInView(pending, PENDING_ROWS)
+  const pendingRows = inView.shown.map(p => {
     const item = items.find(i => i.key === p.key)
     if (item) return item.kind === 'field' ? <FieldRow item={item} /> : <LineRow item={item} />
     const n = draft.added.findIndex(a => a.key === p.key)
@@ -702,6 +707,11 @@ export async function renderPane($: $, els: Elements[RenderSurface], seat: Seat,
         pending.length ? (
           [
             ...pendingRows,
+            inView.hidden ? (
+              <Text dimColor size="caption">
+                {`Y ${inView.hidden} más: salen según resuelves. «¿Qué me queda?» las dice todas.`}
+              </Text>
+            ) : null,
             focused ? null : (
               <Text dimColor size="caption">
                 Pulsa una fila, o pide «enséñame la fecha», para ver su recorte del volante.

@@ -8,7 +8,7 @@
 import { expect, test, type Engine } from 'claude-code/testing'
 
 import type { BatchDoc } from '../types'
-import { DOC_ID, deciding, fakeApp, type Sent } from './app'
+import { DOC_ID, deciding, fakeApp, PANE, type Sent } from './app'
 import { BATCH, BUNDLED } from './fixture'
 
 const PASSWORD = 'the-local-demo-password'
@@ -42,6 +42,11 @@ test('«crea un lote con el volante real»: a batch of it alone, unlocked with t
   expect(await say($, 'ir_a_documento', { a: 'posicion', posicion: 1 })).toMatch(/volante-real/)
   expect(sent.some(s => s.path === `/api/documents/${DOC_ID}/open`)).toBe(true)
   expect(await say($, 'que_queda')).not.toBe('')
+  // The panel says what it shows: not synthetic data.
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ type: 'Text', text: /^volante real, anonimizado$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^datos sintéticos$/ })).toBeUndefined()
+  await ui.unmount()
 
   // The password is never said: not in an answer, nor anywhere but the one request.
   for (const t of ['ver_lotes', 'abrir_lote', 'resumen_documento', 'vinculaciones']) expect(await say($, t)).not.toContain(PASSWORD)

@@ -121,6 +121,13 @@ test('the panel draws on the terminal and the desktop, and its presses are the t
     const ui = await $.ui.mount({ ...PANE, surface })
     expect(await ui.find({ type: 'Text', text: /POR RESOLVER/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /Fecha de nacimiento/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /^datos sintéticos$/ })).toBeDefined()
+    // A long list does not push the rest out of view: what needs a decision first, eight rows
+    // at most, and how many wait below (this document has ten).
+    const rows = (await ui.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('row-'))
+    expect(rows.length).toBe(8)
+    expect(rows.slice(0, 2).map(r => r.key)).toEqual(['row-f:FechaNacimiento', expect.stringMatching(/^row-t:/)])
+    expect(await ui.find({ type: 'Text', text: /^Y 2 más: salen según resuelves/ })).toBeDefined()
     expect(await ui.find({ key: 'approve' })).toBeDefined()
     expect(await ui.find({ key: 'reject' })).toBeDefined()
     await ui.unmount()
@@ -165,6 +172,16 @@ test('the panel draws on the terminal and the desktop, and its presses are the t
   expect(await answered.find({ type: 'Text', text: /^• la edad$/ })).toBeDefined()
   expect(await answered.find({ type: 'Text', text: /Claude está en ello/ })).toBeUndefined()
   await answered.unmount()
+  // By voice, what was said comes after the app's notes: the panel quotes what was said, not
+  // the question before it.
+  await $.turn.start({
+    text: '<system-reminder>\nThe first line of text after this note came from a voice call.\n</system-reminder>\n\nSpoken on a voice call, by a caller who may not know of the latest messages above: Vamos a verificar el lote pendiente.',
+    turnId: 'turn-2',
+  })
+  const spoken = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, placement: 'full', bodyColumns: 160, scroll: { offset: 0, bodyRows: 45 } } })
+  expect(await spoken.find({ type: 'Text', text: /Vamos a verificar el lote pendiente\.$/ })).toBeDefined()
+  expect(await spoken.find({ type: 'Text', text: /system-reminder|Spoken on|^(Tú: )?¿Qué me queda\?$/ })).toBeUndefined()
+  await spoken.unmount()
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'ai-f:FechaNacimiento' })

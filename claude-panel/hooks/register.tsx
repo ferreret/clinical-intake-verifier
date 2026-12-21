@@ -28,7 +28,10 @@ const talkAtom = atom({ plugin: 'verificador', key: 'talk' } as const, { asked: 
 
 /** What the technician said, as the panel quotes it: a message the app wraps (`<…>`) is not theirs to quote. */
 function askedOf(text: string): string | null {
-  const t = text.replace(/\s+/g, ' ').trim()
+  // By voice, what was said comes after the app's notes: a reminder, and a line that says it
+  // was spoken. Quote what was said.
+  const said = text.replace(/^(\s*<system-reminder>[\s\S]*?<\/system-reminder>)+/, '').replace(/^\s*Spoken on a voice call\b[^:\n]*:\s*/, '')
+  const t = said.replace(/\s+/g, ' ').trim()
   return t && !t.startsWith('<') ? t.slice(0, 240) : null
 }
 
@@ -79,7 +82,7 @@ async function openPane($: $, options: Options, placement?: 'full') {
 
 export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'verificador', description: 'Abre el panel del verificador de peticiones clínicas (datos sintéticos); «ampliar» lo abre en toda la ventana' })
+    await $.command.register({ name: 'verificador', description: 'Abre el panel del verificador de peticiones clínicas (datos sintéticos, y un volante real anonimizado); «ampliar» lo abre en toda la ventana' })
     for (const tool of TOOLS) {
       await $.tool.register({ ...tool.spec, isDeferred: options.deferTools === true })
     }
