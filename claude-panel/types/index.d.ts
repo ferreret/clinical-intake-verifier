@@ -51,6 +51,8 @@ export type BatchDoc = {
   batchId: string
   position: number
   fileName: string
+  /** Where its PDF comes from: the demo's synthetic set, the app's private set, or an upload. */
+  origin?: 'bundled' | 'private' | 'upload'
   state: DocState
   error: string | null
   lockedBy: string | null
@@ -70,6 +72,13 @@ export type BundledInfo = {
   handwritten: number | null
   language: string | null
   template: string | null
+}
+
+/** GET /api/bundled: the synthetic documents; with a private set, whether it is unlocked and, once it is, its documents. */
+export type Bundled = {
+  documents: BundledInfo[]
+  privateSet?: { unlocked: boolean }
+  private?: BundledInfo[]
 }
 
 export type FusedField = {

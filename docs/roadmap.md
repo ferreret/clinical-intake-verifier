@@ -4,7 +4,7 @@ Where the project stands, what has been decided and what is only proposed. Read 
 starting a work session. Anything marked **proposed** is a design that has not been approved or
 implemented; it changes only after an explicit decision.
 
-Last updated: 2026-12-09.
+Last updated: 2026-12-20.
 
 ## Where things stand
 
@@ -2235,3 +2235,72 @@ is served on 127.0.0.1 only. The output is rebuilt from page images alone, a bil
 bilevel, and a `.truth.json` records what was written where. Tried on synthetic documents and on
 two real scans, one of each scanner format; the real set's review waits for the overnight pass,
 whose boxes make the first plans.
+
+### 2026-12-19: the Claude panel with one real volante, a second exception to rule 4
+
+Commissioned by the product owner on 2026-12-19, done on 2026-12-20 on the branch
+`claude-panel-volante-real`. The Claude panel (`docs/claude-panel.md`) is shown with one real
+document: a volante of an insurer, a photo of its printed form in Catalan with sixteen boxes
+ticked and nine tests written by hand, anonymized by the company it came from and sent by it
+to be shown.
+
+- **A second exception to CLAUDE.md rule 4, for this one document** (the first is the
+  2026-11-18 entry above). It leaves the machine to Gemini, to record its reading, and to
+  Anthropic, through the chat, while it is shown. It lives outside version control in
+  `samples_real/volante-real/`, with its recorded reading, the mapping replies, what was added
+  to the LIS and the catalog for it, and a password: never in the repository, a release or
+  the image, and deployed nowhere, neither on the server nor in the published demos. Code,
+  commits and docs name neither the insurer nor any client.
+- **The reading is real and recorded untouched:** `gemini-3.8-flash`, prompt 8, medium
+  thinking. Three readings on 2026-12-20 (a fourth, of the same file, was made on 2026-11-19
+  for the private set). All read the 25 tests (the 16 ticked boxes and none of the empty ones,
+  β-hCG included; the nine handwritten), «γGT» with its Greek letter, «T4 libre», the
+  diagnosis, and the handwritten licence number, with one doubtful digit, as the same number.
+  They differ on two handwritten tests and on the insurer: the first read «Sideremia» and
+  «Δ4 androstenediona» and left the insurer empty (33 s); the second read «Selenio» for the
+  handwritten sideremia and «17OH androstenediona», insurer empty (104 s); the third, the same
+  two, with the insurer's name read from the logo (114 s). The third is kept: real, it brings
+  the insurer the demo links, and its selenium, the most frequent mistake, is corrected by
+  dictation in the demo.
+- **The mapping** of its 25 lines was recorded with Gemini (mapping prompt 2): every line has
+  codes. One handwritten test, androstenedione, was missing from the catalog: added for this
+  document only, outside version control.
+- **Prepared, all invented, outside version control:** a patient with the document's name
+  and an invented birth date, sex, ID and phone; a physician with the same licence number and
+  another spelling of the first name (its Catalan form); the insurer, with the form's name as
+  an alias. Loaded with `npm run seed-lis` into a copy of the demo's LIS template, so the
+  demo's own records and memory are unchanged.
+- **Added on 2026-12-21, after the first rehearsal:** the insurer was new to the LIS, so none
+  of its lines had been approved for it, and all 25 came out orange (14 approved for other
+  insurers, 10 by catalog search, 1 by the model): 32 things to resolve, too many for a demo.
+  Prepared as well, outside version control: the lab's past approvals of that insurer's
+  printed form, its sixteen boxes approved three times each with the codes the app proposes,
+  as the demo's starting memory does for the synthetic insurers. They come out green; the
+  nine handwritten tests, with no such history, stay orange. Sixteen things to resolve on
+  opening. In the panel, «Por resolver» shows eight rows at most, the red ones first.
+- **A deviation from the commission, by the app's rules (not changed):** the commission
+  asked for the patient linked and a patient datum in conflict with the records. The volante
+  carries the patient's name and nothing else, and the app never links a person by name
+  alone, so the patient comes out a candidate (linked by dictation in the demo) and no patient
+  field can disagree with a record. The conflict in red is the physician's name instead.
+- **The panel** (`claude-panel/`): «crea un lote con el volante real» makes a batch of that
+  document alone, through the private set of 2026-11-18 with a set of one. The app is started
+  with the folder as `PRIVATE_SET_DIR` (`web-volante-real` in `.claude/launch.json`); the
+  panel unlocks it with the password it reads from the same folder, never through the chat.
+  Read by Gemini only: no local reading was recorded. Guards, tested: the batch is made only
+  when the set offers exactly that document; synthetic batches never ask for a private one;
+  and the panel opens no other private document and no upload, refused before a request
+  touches it. So neither `samples_real/` nor the company demo's private set can be reached
+  from the panel. The web app is unchanged.
+- **Checked:** `claude plugin validate` and `claude plugin test` (13 tests, 4 new; with the
+  guards broken, two of the new ones fail), `tsc` on the mod; the web app's typecheck, lint and
+  267 tests, unchanged and green. The demo's seven points walked in a session by chat alone,
+  from the opened document to «nothing left to resolve», then left without approving. Not
+  tested: the voice; and the batch made by chat, as that session had loaded the mod before the
+  change (the batch was made through the app's API; the tests cover the tool).
+- **To know before approving it:** approving teaches the memory the corrected lines, so the
+  demo's correction would teach this insurer «Selenio» → iron, in that local sandbox only.
+- **Proposed, not implemented:** the panel's tools do not give the diagnosis read on the form
+  (the web screen shows it since `e62762e`), so Claude reads it on the page image. A line with
+  the diagnosis in `resumen_documento` and `explicar_linea` would let point 1 of the demo
+  stand without looking at the page.

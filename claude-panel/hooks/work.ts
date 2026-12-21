@@ -180,6 +180,17 @@ export function pendingOf(view: ProposalView, specs: Specs, draft: Draft): Pendi
   return out
 }
 
+/**
+ * The rows «Por resolver» shows: what needs a decision (red) first, then the rest, at most
+ * `max`, so that a long list does not push the item talked about and the request out of view.
+ * The others come up as these are settled.
+ */
+export function pendingInView(pending: Pending[], max: number): { shown: Pending[]; hidden: number } {
+  const red = (p: Pending) => (p.light ?? 'red') === 'red'
+  const shown = [...pending.filter(red), ...pending.filter(p => !red(p))].slice(0, max)
+  return { shown, hidden: pending.length - shown.length }
+}
+
 /** What approving sends: exactly what the web screen sends (decide.ts, ApprovalInput). */
 export function approvalOf(view: ProposalView, specs: Specs, draft: Draft) {
   const items = itemsOf(view, specs)
@@ -317,6 +328,33 @@ export function findField(specs: Specs, said: string): FieldSpec | null {
 export function fieldNames(specs: Specs): string {
   return specs.fields.map(s => `${s.name} (${s.label_es})`).join(', ')
 }
+
+// ---------------------------------------------------------------- the one real document
+
+/**
+ * The one real document the panel may open (docs/claude-panel.md, "Data"): a real volante,
+ * anonymized by the company and sent by it to be shown. The app serves it as a private set of
+ * that document alone; its folder, outside git, holds the password the app was started with,
+ * which the panel reads from there and never from the chat.
+ */
+export const REAL = { file: 'volante-real.pdf', password: 'samples_real/volante-real/password' } as const
+
+/** The real volante among a private set's documents, only when it is the one and only: null for any other set. */
+export function realOf(offered: BundledInfo[] | undefined): BundledInfo | null {
+  return offered?.length === 1 && offered[0]!.name === REAL.file ? offered[0]! : null
+}
+
+/** The real volante: the one real document the panel shows. */
+export function isReal(doc: { origin?: string; fileName: string }): boolean {
+  return doc.origin === 'private' && doc.fileName === REAL.file
+}
+
+/** A batch's document the panel may open: a synthetic one, or the real volante; no other real one, from a private set or uploaded. */
+export function mayOpen(doc: { origin?: string; fileName: string }): boolean {
+  return doc.origin === 'bundled' || isReal(doc)
+}
+
+export const NOT_THE_REAL_ONE = 'es un documento real que no es el volante real: el panel no lo abre'
 
 /** The bundled documents a description in words picks, in order or at random. */
 export function pickBundled(

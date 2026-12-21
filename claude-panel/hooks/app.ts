@@ -9,7 +9,7 @@
  */
 import type { EngineInterface } from 'claude-code'
 
-import type { BatchDetail, BatchSummary, BundledInfo, Candidate, Fused, Provider, ProposalView, RecordKind, RecordView, AppSession, TestLine } from '../types'
+import type { BatchDetail, BatchSummary, Bundled, Candidate, Fused, Provider, ProposalView, RecordKind, RecordView, AppSession, TestLine } from '../types'
 
 type $ = EngineInterface
 
@@ -111,11 +111,14 @@ export function appOf($: $, base: string) {
       await $.store.set(JAR, {})
       return r
     },
-    bundled: (provider: Provider) => get<{ documents: BundledInfo[] }>(`/api/bundled?provider=${provider}`),
+    bundled: (provider: Provider) => get<Bundled>(`/api/bundled?provider=${provider}`),
+    /** Unlocks the app's private set for the panel's sandbox (POST /api/private-set): 403 for a wrong password. */
+    unlockPrivate: (password: string) => post<{ unlocked: boolean }>('/api/private-set', { password }),
     batches: () => get<{ batches: BatchSummary[] }>('/api/batches'),
     batch: (id: string) => get<BatchDetail>(`/api/batches/${id}`),
-    createBatch: (provider: Provider, name: string, documents: string[]) =>
-      post<{ batch: BatchDetail['batch'] }>('/api/batches', { provider, name, documents }),
+    /** A batch of the demo's synthetic documents, or (`privates`) of the private set's. */
+    createBatch: (provider: Provider, name: string, documents: string[], privates: string[] = []) =>
+      post<{ batch: BatchDetail['batch'] }>('/api/batches', privates.length > 0 ? { provider, name, documents, private: privates } : { provider, name, documents }),
     deleteBatch: (id: string) => raw(`/api/batches/${id}`, { method: 'DELETE' }) as Promise<{ deleted: boolean }>,
     proposal: (doc: string) => get<ProposalView>(`/api/documents/${doc}/proposal`),
     open: (doc: string, takeOver = false) => post<{ document: { lockedAt: string | null } }>(`/api/documents/${doc}/open`, { takeOver }),

@@ -24,6 +24,7 @@ import {
   markOf,
   openDoc,
   poll,
+  realPassword,
   relink,
   showBatch,
   turnPage,
@@ -31,6 +32,7 @@ import {
   writable,
   type Ctx,
 } from './actions'
+import { AppError } from './app'
 import { cropPicture, plainPage } from './images'
 import {
   addedKey,
@@ -53,6 +55,7 @@ import {
   pendingOf,
   pickBundled,
   plural,
+  realOf,
   REASONS,
   removeAdded,
   restore,
@@ -203,7 +206,7 @@ export const TOOLS: Tool[] = [
     spec: {
       name: 'crear_lote',
       title: 'Crear un lote',
-      description: `Crea un lote con documentos sintéticos de la demo, elegidos por lo que dicen sus datos de referencia: si tienen campos manuscritos, el idioma del volante (es o ca), si están escaneados, cuántas páginas, la plantilla; en orden o al azar. «Cinco manuscritos en catalán» es cantidad 5, manuscritos true, idioma ca. «Tres al azar» es cantidad 3, al_azar true. El modelo que lee es Gemini o Qwen (el modelo local): en la demo sus lecturas están grabadas y se reproducen. Espera a que se lean (unos segundos) y abre el lote en el panel. ${DICTATED} ${SHORT}`,
+      description: `Crea un lote con documentos sintéticos de la demo, elegidos por lo que dicen sus datos de referencia: si tienen campos manuscritos, el idioma del volante (es o ca), si están escaneados, cuántas páginas, la plantilla; en orden o al azar. «Cinco manuscritos en catalán» es cantidad 5, manuscritos true, idioma ca. «Tres al azar» es cantidad 3, al_azar true. O, con volante_real, un lote con el volante real y solo con él: «crea un lote con el volante real», «el volante de verdad», «el real». Es el único documento real que el panel abre, anonimizado y enviado para enseñarlo; lo lee Gemini. El modelo que lee es Gemini o Qwen (el modelo local): en la demo sus lecturas están grabadas y se reproducen. Espera a que se lean (unos segundos) y abre el lote en el panel. ${DICTATED} ${SHORT}`,
       inputSchema: {
         type: 'object',
         properties: {
@@ -217,10 +220,11 @@ export const TOOLS: Tool[] = [
           al_azar: { type: 'boolean', description: 'true: al azar entre los que cumplen; si no, los primeros en orden.' },
           nombres: { type: 'array', items: { type: 'string' }, description: 'Documentos concretos por su nombre (synth-000011), si el técnico los nombra.' },
           nombre: { type: 'string', description: 'El nombre del lote; si no se da, se describe con palabras.' },
+          volante_real: { type: 'boolean', description: 'true: un lote con el volante real y solo con él (cantidad 1, modelo gemini); ninguna otra condición cuenta.' },
         },
         required: ['cantidad', 'modelo'],
       },
-      searchHint: 'crear lote documentos manuscritos catalán azar gemini qwen',
+      searchHint: 'crear lote documentos manuscritos catalán azar gemini qwen volante real',
     },
   },
   {
@@ -510,6 +514,7 @@ async function ver_lotes($: $, ctx: Ctx, _input: Input): Promise<Answer> {
 
 async function crear_lote($: $, ctx: Ctx, input: Input): Promise<Answer> {
     await ensureSession($, ctx)
+    if (input.volante_real === true) return await crear_lote_real($, ctx, input)
     const provider = providerOf(input.modelo)
     const { documents } = await ctx.app.bundled(provider)
     const want = {
@@ -533,7 +538,12 @@ async function crear_lote($: $, ctx: Ctx, input: Input): Promise<Answer> {
     ].filter(Boolean)
     const name = str(input.nombre) || `${words.join(' ')} · ${provider === 'local' ? 'Qwen' : 'Gemini'}`
     const batch = await createBatch($, ctx, 'claude', provider, name, picked.map(d => d.name))
-    // The reading is simulated: wait for it, a few seconds, showing its progress in the panel.
+    const short = picked.length < documents.length && want.cantidad > picked.length ? ` Solo había ${picked.length} que cumplieran eso.` : ''
+    return { text: await created($, ctx, batch, provider, short) }
+}
+
+/** A batch just created, once read: the reading is simulated, a few seconds, its progress in the panel. */
+async function created($: $, ctx: Ctx, batch: { id: string; name: string }, provider: Provider, note = ''): Promise<string> {
     let reading = await poll($, ctx)
     for (let i = 0; i < 20 && reading; i++) {
       await $.clock.sleep(1500)
@@ -541,13 +551,43 @@ async function crear_lote($: $, ctx: Ctx, input: Input): Promise<Answer> {
     }
     const detail = await showBatch($, ctx, batch.id)
     const ready = detail.documents.filter(d => d.state === 'awaiting_verification').length
-    const short = picked.length < documents.length && want.cantidad > picked.length ? ` Solo había ${picked.length} que cumplieran eso.` : ''
-    return {
-      text:
-        `Creado el lote «${batch.name}»: ${plural(picked.length, 'documento')}, que lee ${providerName(provider)}.${short} ` +
-        (reading ? `Aún se están leyendo; el panel enseña el avance. ` : `Ya están leídos: ${ready} por verificar.\n`) +
-        detail.documents.map(docLine).join('\n'),
+    return (
+      `Creado el lote «${batch.name}»: ${plural(detail.documents.length, 'documento')}, que lee ${providerName(provider)}.${note} ` +
+      (reading ? `Aún se están leyendo; el panel enseña el avance. ` : `Ya ${detail.documents.length === 1 ? 'está leído' : 'están leídos'}: ${ready} por verificar.\n`) +
+      detail.documents.map(docLine).join('\n')
+    )
+}
+
+/**
+ * The real volante, alone (docs/claude-panel.md, "Data"). The app serves it as a private set of
+ * that one document; the panel unlocks the set for its sandbox with the password of the local
+ * configuration, never said in the chat, and makes the batch only when the set offers that one
+ * document and nothing else: any other set, a real one among them, is refused.
+ */
+async function crear_lote_real($: $, ctx: Ctx, input: Input): Promise<Answer> {
+    if (providerOf(input.modelo) === 'local') return { text: 'Del volante real solo está grabada la lectura de Gemini. ¿Lo creo con Gemini?' }
+    const START = 'Arranca la app con la configuración del volante real (web-volante-real, en docs/claude-panel.md).'
+    let offered = await ctx.app.bundled('gemini')
+    if (!offered.privateSet) return { text: `La app no tiene el volante real. ${START}` }
+    if (!offered.privateSet.unlocked) {
+      const password = await realPassword($)
+      if (!password) return { text: `No encuentro la contraseña del volante real en la configuración local. ${START}` }
+      try {
+        await ctx.app.unlockPrivate(password)
+      } catch (e) {
+        if (e instanceof AppError && e.status === 403) return { text: `La contraseña de la configuración local no es la de la app. ${START}` }
+        if (e instanceof AppError && e.status === 429) return { text: 'La app no admite más intentos por ahora: prueba dentro de un cuarto de hora.' }
+        throw e
+      }
+      offered = await ctx.app.bundled('gemini')
     }
+    const real = realOf(offered.private)
+    if (!real) {
+      const n = offered.private?.length ?? 0
+      return { text: `La app ofrece ${plural(n, 'documento real', 'documentos reales')}: el panel solo abre el volante real, y solo cuando es el único. No he creado nada. ${START}` }
+    }
+    const batch = await createBatch($, ctx, 'claude', 'gemini', str(input.nombre) || 'Volante real · Gemini', [], [real.name])
+    return { text: await created($, ctx, batch, 'gemini') }
 }
 
 async function abrir_lote($: $, ctx: Ctx, input: Input): Promise<Answer> {
